@@ -1,0 +1,16 @@
+PASS four model template routes, meaning-preserving translation (mock LLM)
+PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS
+PASS A2 question streak and dynamic prompt
+PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass
+PASS sequential bilingual TTS, default rate, stop invalidates callback (mock speech synthesis)
+PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
+PASS previous local self-tests
+PASS dynamic frame diagnostic 16 inputs through same adapter, no transcript change (mock LLM)
+PASS three profiles reach loadModel and generation caps (mock wllama)
+PASS pending profile cannot alter active model settings
+PASS two actual benchmark calls to mock engine, no transcript change
+PASS benchmark cancellation
+PASS compact CSS at 390/768/1366px, no horizontal overflow
+PASS both roles: local timestamps, ISO metadata, 6px at 3 widths, no LLM history pollution
+PASS timestamped copy success/fallback, replay unchanged, timestamp reset (mock clipboard/TTS)
+PASS no page errors

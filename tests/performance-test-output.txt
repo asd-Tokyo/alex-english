@@ -1,0 +1,23 @@
+PASS 4GB Chromebook auto low
+PASS 8GB Windows auto standard
+PASS unknown iPad memory conservative
+PASS unknown CPU conservative
+PASS 16GB auto still standard; high manual
+PASS invalid selector safe fallback
+PASS ordinary GitHub Pages one thread
+PASS no SharedArrayBuffer one thread
+PASS N4500 core limit
+PASS manual max bounded by profile
+PASS manual one respected
+PASS high 8 threads
+PASS invalid thread request
+PASS load options across profiles
+PASS benchmark uses sum tokens / sum elapsed
+PASS benchmark missing tokens not fabricated
+PASS zero duration and NaN ignored
+PASS slow recommendation no automatic upgrade
+PASS RAG budget and hit count each profile
+PASS RAG follow-up preserves profile budget
+PASS RAG unknown query no false hits
+PASS history profile increase retains more full pairs
+22 passed

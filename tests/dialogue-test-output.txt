@@ -1,0 +1,101 @@
+PASS route hi
+PASS route lets speak
+PASS route こんにちは
+PASS route you speek very difficurt
+PASS route Your words are hard to understand
+PASS route I don’t understand you
+PASS route もっと簡単に
+PASS route Could you speak more slowly?
+PASS route You speak too fast
+PASS route もっとゆっくり話して
+PASS route My homework is too hard
+PASS route The movie was too long
+PASS route I like talking about hard games
+PASS route I do not understand math
+PASS route This game is too difficult
+PASS route I speak English fast
+PASS route Why is English difficult?
+PASS route delightful?
+PASS route What does broth mean?
+PASS route misoってどういう意味？
+PASS route ramen?
+PASS route What is ramen?
+PASS route Can you repeat that?
+PASS route 昨日、友達と映画を見た。
+PASS route How do you say こんにちは in English?
+PASS route What movies do you like?
+PASS route I go to school yesterday.
+PASS route I went to school yesterday.
+PASS route 学校は楽しいですか？
+PASS route 数学は難しい
+PASS route I don’t like ramen.
+PASS route I am sad.
+PASS known previous word vs new one
+PASS help button priority
+PASS Food opening no model call
+PASS selected Movies opening changes deterministically
+PASS valid model slot accepted, not wholly scripted
+PASS unknown topic does not force Food
+PASS negative preference no forced agreement
+PASS sad input neutral empathy
+PASS long or hard LLM reply rejected before UI
+PASS short but difficult reply rejected
+PASS fragment / injected labels / multiple questions
+PASS difficulty reduction persists but level change resets
+PASS higher level simplifies one band on request
+PASS slower does not change text difficulty
+PASS vocabulary direct, Japanese and English ending
+PASS unknown vocab uses model
+PASS direct persona question
+PASS translation wrong temporal/friend anchors retried
+PASS failed translation does not invent a translation
+PASS English question as learning example allowed
+PASS non-vocabulary factual question is not corrected
+PASS different level frames and budgets
+PASS A1 questions allowed consecutively; A2 limits
+PASS RAG mode no persona slot or unrelated question
+PASS grounded persona question does not bypass evidence
+PASS source vocabulary does not bypass reference
+PASS simpler bypass in RAG
+PASS question rotation and state independent of original
+PASS no source-state leakage after topic selection change
+PASS stop prevents second call and state commit
+REPLAY {"input":"hi","raw":"Hello! How can I assist you today?","final":"Hi! I'm Alex. I love ramen. What food do you like?","intent":"opening","calls":0,"issues":[],"fallback":false}
+REPLAY {"input":"lets speak","raw":"Certainly, let's get started! What would you like to talk about?","final":"Sure! Let's talk about food. Do you like ramen?","intent":"opening","calls":0,"issues":[],"fallback":false}
+REPLAY {"input":"ramen","raw":"That sounds delightful!","final":"Oh, I see. I like ramen. Do you like miso ramen?","intent":"chat","calls":1,"issues":["vocabulary","topic","slot-claim"],"fallback":true}
+REPLAY {"input":"delightful?","raw":"Yes, it is! Ramen is a popular dish in Japan and is enjoyed around the world for its savory flavor and satisfying texture. It's often served with a side of noodles or broth, which adds to its appeal. Enjoy your meal!","final":"「delightful」は「とても楽しい、すてきな」という意味だよ。\nIt is very nice!","intent":"vocabulary","calls":0,"issues":[],"fallback":false}
+REPLAY {"input":"I like seven eleven ramen","raw":"That sounds delicious! Seven Eleven is a popular Japanese restaurant known for its ramen bowls, which are a favorite among customers. The ramen is typically made with a blend of noodles, broth, and various fillings such as pork, fish, and vegetables. The bowls are often served with a side of pickles or soy sauce to enhance the flavor. If you're in Vancouver, you might want to check out their locations in the city or nearby areas. Have a great meal!","final":"Nice! I like miso ramen. What ramen do you buy?","intent":"chat","calls":1,"issues":["role","length","sentence","vocabulary","slot","slot-claim"],"fallback":true}
+REPLAY {"input":"you speek very difficurt","raw":"You can say, \"I like seven eleven ramen because it's a popular dish in Japan and is enjoyed by many people around the world. The ramen is typically made with a blend of noodles, broth, and fillings such as pork, fish, and vegetables. The bowls are often served with a side of pickles or soy sauce to enhance the flavor.\"","final":"Sorry! I'll use easy English.","intent":"simpler","calls":0,"issues":[],"fallback":false}
+PASS user log replay 6 turns
+PASS challenge Sorry.
+PASS challenge Sorry?
+PASS challenge What does "nice to meet you" mean?
+PASS challenge What does this mean?
+PASS challenge I go to school every day, but yesterday I stayed home.
+PASS challenge I go to school every day and yesterday I stayed home.
+PASS challenge Could you use simpler English?
+PASS challenge Please slow down!
+PASS challenge You are speaking too fast.
+PASS challenge Do you like hard games?
+PASS challenge 英語の宿題が難しい。
+PASS challenge その説明は難しい。
+PASS challenge 数学の説明が難しい。
+PASS challenge スピードが速すぎる
+PASS challenge もう一度言って。
+PASS challenge それってどういう意味？
+PASS challenge I love hard rock.
+PASS challenge Your English is too hard for me.
+PASS challenge I cannot understand you.
+PASS challenge Please speak more slowly.
+PASS challenge What is your name?
+PASS fallback uses bank rather than invented facts
+PASS short relevant past-tense question
+PASS support and meta routes remain distinct across topic
+PASS deterministic beginner correction I has a dog.
+PASS deterministic beginner correction She have a cat.
+PASS deterministic beginner correction I likes ramen.
+PASS deterministic beginner correction I go to school yesterday.
+PASS do not overcorrect I have a photo taken last year.
+PASS do not overcorrect I see what happened yesterday.
+PASS do not overcorrect I watch movies from last year.
+94 passed, 0 failed

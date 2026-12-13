@@ -1,5 +1,5 @@
-import {LIMITS,clean,makeChunks,retrieve,evidencePrompt,sourceRefs,formatRefs,inert} from './rag-core.js?v=0.2.9';
-import {readFileParts} from './source-reader.js?v=0.2.9';
+import {LIMITS,clean,makeChunks,retrieve,evidencePrompt,sourceRefs,formatRefs,inert} from './rag-core.js?v=0.3.0';
+import {readFileParts} from './source-reader.js?v=0.3.0';
 export {formatRefs};
 export async function searchWikipedia(query,language='en'){
  const lang=language==='ja'?'ja':'en',host=`https://${lang}.wikipedia.org`;

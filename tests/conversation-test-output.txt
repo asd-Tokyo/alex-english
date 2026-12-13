@@ -1,0 +1,25 @@
+PASS four ordered stages + Japanese final English
+PASS question streak
+PASS preserve English natural response
+PASS Japanese ending bridge
+PASS English closing after Japanese
+PASS quoted question does not count
+PASS do not count contractions as quotes
+PASS two questions remove second
+PASS question streak removes only questions
+PASS all questions fallback
+PASS grounded no irrelevant questions
+PASS grounded contains guard
+PASS lesson same four stages
+PASS speech mixed segments
+PASS speech strips citations
+PASS quoted ending English
+PASS Japanese final despite embedded English
+PASS word overrun is reported not cut
+PASS multiple punctuation
+PASS quoted example preserved beside question
+PASS english abbreviation
+PASS eight comparison cases
+PASS context budget preserves pairs
+PASS no partial oversized last pair
+24 passed

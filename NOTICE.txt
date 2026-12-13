@@ -1,4 +1,4 @@
-Alex English Conversation ver. 0.2.9 — Third-party notices
+Alex English Conversation ver. 0.3.0 — Third-party notices
 
 This package contains the application source only. Models and runtime
 libraries are fetched separately from their respective distributors.
