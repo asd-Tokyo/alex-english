@@ -6,26 +6,25 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.6">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.7">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
  print('PASS student UI does not advertise Japanese input or Japanese-help button')
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
  mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','sources.js','diagnostics.js','app.js']}
- mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});manager={getModels:async()=>[]};lib={Wllama:class{async loadModel(source,opts){window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
+ mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.getModels=()=>models;window.getCurrent=()=>current;window.testLookup=lookup;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});window.loaderEvents=[];window.mockSaved=[];manager={getModels:async()=>window.mockSaved,downloadModel:async(url)=>{window.loaderEvents.push(['download',url]);const entry={url,remove:async()=>{window.mockSaved=window.mockSaved.filter(x=>x.url!==url)}};window.mockSaved.push(entry);return entry}};lib={Wllama:class{async loadModel(source,opts){window.loaderEvents.push(['load',Array.isArray(source)?source[0].name:source.url]);window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){window.loaderEvents.push(['exit'])}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
  page.evaluate('''async mods=>{const urls={};for(const [name,raw] of Object.entries(mods)){const code=raw.replace(/from ['"]\\.\\/([^?'"\\s]+)(?:\\?[^'"]*)?['"]/g,(_,n)=>'from '+JSON.stringify(urls[n]));urls[name]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}await import(urls['app.js']);}''',mods)
  page.evaluate("installFake('lite');document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange()")
  def send(text,answer,mode='normal'):
   page.evaluate('''async ([text,answer,mode])=>{window.nextAnswer=answer;await runSend(text,mode)}''',[text,answer,mode]);return page.locator('#chat .assistant .content').last.text_content()
- for key in ['lite','litePlus','standardCompact','standard']:
+ for key in ['lite','mini','llama','standard']:
   page.evaluate('key=>{resetTest();installFake(key)}',key)
-  ans=send('昨日、友達とカラオケに行った。','いいね！\nI went to karaoke with my friend yesterday.' if key!='litePlus' else '<think>hidden</think>いいね！\nI went to karaoke with my friend yesterday.')
+  ans=send('昨日、友達とカラオケに行った。','いいね！\nI went to karaoke with my friend yesterday.' if key!='mini' else '<think>hidden</think>いいね！\nI went to karaoke with my friend yesterday.')
   assert ans.endswith('I went to karaoke with my friend yesterday.'),ans
   opts=page.evaluate('calls.at(-1)');assert 'ONE accurate simple English expression' in opts['messages'][0]['content'];assert 'hidden' not in ans
-  if key=='litePlus':assert opts['chat_template_kwargs']['enable_thinking']==False
-  if key=='standardCompact':assert opts['messages'][0]['role']=='user'
- print('PASS four model template routes, meaning-preserving translation (mock LLM)')
+  assert opts['messages'][0]['role']=='system' and 'chat_template_kwargs' not in opts
+ print('PASS four model message adapter routes (mock LLM; actual GGUF templates not tested)')
  page.evaluate("resetTest();installFake('lite');document.querySelector('#topic').value='Food';window.calls=[]")
  assert send('hi','Hello! How can I assist you today?')=="Hi! I'm Alex. I love ramen. What food do you like?"
  assert page.evaluate('calls.length')==0
@@ -89,6 +88,33 @@ with sync_playwright() as pw:
  page.evaluate("window.before=JSON.stringify(getState().transcriptEntries);window.nextAnswer='I like ramen.';document.querySelector('#diagDynamic').click()")
  page.wait_for_function("!document.querySelector('#diagDynamic').disabled && document.querySelector('#diagReport').value.includes('動的フレーム')")
  report=page.locator('#diagReport').input_value();assert report.count('動的フレーム /')==42,report;assert page.evaluate('before===JSON.stringify(getState().transcriptEntries)');print('PASS dynamic frame diagnostic 42 inputs through same adapter, no transcript change (mock LLM)')
+ # Verify lineup, consent, URL-based caching, local-file validation, and switching lifecycle.
+ assert page.locator('input[name=model]').evaluate_all('(els)=>els.map(e=>e.value)')==['lite','mini','llama','standard']
+ assert page.locator('input[name=model]:checked').input_value()=='lite'
+ page.evaluate("mockLoader();document.querySelector('#ragMode').value='free';document.querySelector('#ragMode').onchange()")
+ models=page.evaluate('getModels()')
+ expected={'lite':('Qwen2.5-0.5B-Instruct',400),'mini':('SmolLM2-135M-Instruct',105),'llama':('Llama-3.2-1B-Instruct',808),'standard':('Qwen2.5-1.5B-Instruct',986)}
+ for key,(stem,size) in expected.items():
+  assert models[key]['size']==size and models[key]['url']==f'https://huggingface.co/bartowski/{stem}-GGUF/resolve/main/{stem}-Q4_K_M.gguf'
+ assert page.locator('#llamaConsent').is_hidden()
+ page.locator('input[value=llama]').check();assert page.locator('#llamaConsent').is_visible() and page.locator('#cached').is_disabled() and page.locator('#download').is_disabled() and page.locator('#local').is_disabled()
+ page.evaluate("testLoad('download')");assert '同意が必要' in page.locator('#status').text_content() and page.evaluate('loaderEvents.length')==0
+ page.locator('#acceptLlama').check();assert page.locator('#download').is_enabled()
+ page.locator('input[value=mini]').check();assert page.locator('#llamaConsent').is_hidden()
+ page.locator('#file').set_input_files({'name':'wrong.gguf','mimeType':'application/octet-stream','buffer':b'test'})
+ page.evaluate("testLoad('local')");assert 'SmolLM2-135M-Instruct-Q4_K_M.gguf' in page.locator('#status').text_content()
+ for key in expected:
+  page.locator(f'input[value={key}]').check()
+  page.locator('#file').set_input_files({'name':models[key]['name'],'mimeType':'application/octet-stream','buffer':b'test'})
+  page.evaluate("testLoad('local')");assert page.evaluate('getCurrent()')==key
+  assert page.evaluate('loaderEvents.at(-1)')==['load',models[key]['name']]
+  assert page.evaluate('loaderEvents.at(-2)')==['exit'] or key=='lite'
+  assert page.locator('#chat .bubble').count()==0
+ page.locator('input[value=mini]').check();page.evaluate("testLoad('download')")
+ assert page.evaluate('loaderEvents.filter(e=>e[0]==="download")')==[['download',models['mini']['url']]]
+ assert '保存済み' in page.locator('#miniCache').text_content() and '未保存' in page.locator('#liteCache').text_content()
+ page.evaluate("testLoad('cached')");assert page.evaluate('getCurrent()')=='mini' and page.evaluate('loaderEvents.filter(e=>e[0]==="download").length')==1
+ print('PASS lineup URLs, Llama consent, local filename check, all four loads, exit-before-load, selected download and cache reuse (mock wllama)')
  # Exercise actual application loader with mocked model engine and tiny file of expected name.
  page.evaluate("mockLoader();document.querySelector('#ragMode').value='free';document.querySelector('#ragMode').onchange();document.querySelector('input[value=lite]').checked=true")
  page.locator('#file').set_input_files({'name':'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf','mimeType':'application/octet-stream','buffer':b'test'})

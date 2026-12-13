@@ -1,5 +1,5 @@
 PASS student UI does not advertise Japanese input or Japanese-help button
-PASS four model template routes, meaning-preserving translation (mock LLM)
+PASS four model message adapter routes (mock LLM; actual GGUF templates not tested)
 PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS
 PASS A2 question streak and dynamic prompt
 PASS new seven-turn fault injection and live A1 to B1 switch with open question frames
@@ -10,6 +10,7 @@ PASS sequential bilingual TTS, default rate, stop invalidates callback (mock spe
 PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
 PASS previous local self-tests
 PASS dynamic frame diagnostic 42 inputs through same adapter, no transcript change (mock LLM)
+PASS lineup URLs, Llama consent, local filename check, all four loads, exit-before-load, selected download and cache reuse (mock wllama)
 PASS three profiles reach loadModel and generation caps (mock wllama)
 PASS pending profile cannot alter active model settings
 PASS two actual benchmark calls to mock engine, no transcript change

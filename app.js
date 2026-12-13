@@ -1,16 +1,16 @@
-import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.6';
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.6';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.6';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.6';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.6';
-import {initDiagnostics} from './diagnostics.js?v=0.3.6';
-import {initSources,formatRefs} from './sources.js?v=0.3.6';
+import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.7';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.7';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.7';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.7';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.7';
+import {initDiagnostics} from './diagnostics.js?v=0.3.7';
+import {initSources,formatRefs} from './sources.js?v=0.3.7';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
- lite:{label:'Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
- litePlus:{label:'Lite Plus',size:506,name:'Qwen_Qwen3-0.6B-Q4_K_M.gguf',repo:'Qwen_Qwen3-0.6B-GGUF'},
- standardCompact:{label:'Standard Compact',size:764,name:'google_gemma-3-1b-it-Q4_K_M.gguf',repo:'google_gemma-3-1b-it-GGUF'},
- standard:{label:'Standard',size:990,name:'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-1.5B-Instruct-GGUF'}
+ lite:{label:'Qwen2.5 Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
+ mini:{label:'SmolLM2 Mini',size:105,name:'SmolLM2-135M-Instruct-Q4_K_M.gguf',repo:'SmolLM2-135M-Instruct-GGUF'},
+ llama:{label:'Llama 3.2 1B',size:808,name:'Llama-3.2-1B-Instruct-Q4_K_M.gguf',repo:'Llama-3.2-1B-Instruct-GGUF'},
+ standard:{label:'Qwen2.5 Standard',size:986,name:'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-1.5B-Instruct-GGUF'}
 };
 for(const m of Object.values(models))m.url=`https://huggingface.co/bartowski/${m.repo}/resolve/main/${m.name}`;
 const $=id=>document.getElementById(id), selected=()=>document.querySelector('input[name=model]:checked').value;
@@ -43,10 +43,10 @@ function controls(){
  $('chat').classList.toggle('text-mode',!audio);
  $('modeHint').textContent=audio?'音声と文字入力が使えます。Alexの応答を読み上げます。':'文字入力・文字応答のみ。マイクと自動読み上げは停止します。会話履歴はそのままです。';
  const locked=busy||preparing||!!recognition||tts||live;
- $('gemmaConsent').hidden=selected()!=='standardCompact';$('acceptGemma').disabled=locked||(ready&&current==='standardCompact');
+ $('llamaConsent').hidden=selected()!=='llama';$('acceptLlama').disabled=locked||(ready&&current==='llama');
  for(const id of ['cached','download','check','local','remove','unload','backend','threads','profile','file','reset','topic','level'])$(id).disabled=locked;
  document.querySelectorAll('input[name=model]').forEach(x=>x.disabled=locked);
- if(selected()==='standardCompact'&&!$('acceptGemma').checked){for(const id of ['cached','download','local'])$(id).disabled=true;}
+ if(selected()==='llama'&&!$('acceptLlama').checked){for(const id of ['cached','download','local'])$(id).disabled=true;}
  $('message').disabled=busy||preparing||!!recognition; $('ragMode').disabled=locked; $('sourceScope').disabled=locked;
  for(const id of ['send','start'])$(id).disabled=!ready||busy||preparing||!!recognition;
  $('mic').disabled=!audio||busy||preparing||!!recognition?.transcribing; $('mic').textContent=recognition?.transcribing?'文字起こし中…':recognition?'■ 話し終わった':'🎙 話す'+(tts?'（割り込み）':ready?'':'・認識テスト');
@@ -59,7 +59,7 @@ function controls(){
  $('diagLongAuto').disabled=locked; $('diagThemeAuto').disabled=locked; $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
  $('voiceMode').textContent=!audio?'文字モード':live?'連続会話：ON（交互通話）': '連続会話：OFF';
 }
-function updateProfile(){const p=requestedProfile(),d=device(),n=threadCount(p,$('threads').value,d);$('profileBadge').textContent='・'+p.label;$('profileInfo').textContent=`${p.label} / RAM ${Number.isFinite(d.memory)?'約'+d.memory+'GB（参考値）':'不明'} / ctx ${p.context} / batch ${p.batch} / ${n}スレッド / 生成上限 ${p.normal}/${p.support} tokens（B2/C1自由会話 ${p.key==='low'?'128/128':'160/192'}） / 資料 ${p.evidence}B${p.key==='low'&&['standard','standardCompact'].includes(selected())?' / 4GB級端末ではLiteを先に検証してください。':''}`;$('activeProfile').textContent=activeConfig?`稼働中：${activeConfig.profile.label} / ctx ${activeConfig.profile.context} / batch ${activeConfig.profile.batch} / ${activeConfig.threads}スレッド${activeConfig.profile.key!==p.key||activeConfig.requestedThreads!==$('threads').value||activeConfig.backend!==$('backend').value?'（設定変更は次回起動時）':''}`:'稼働中の設定：なし';}
+function updateProfile(){const p=requestedProfile(),d=device(),n=threadCount(p,$('threads').value,d);$('profileBadge').textContent='・'+p.label;$('profileInfo').textContent=`${p.label} / RAM ${Number.isFinite(d.memory)?'約'+d.memory+'GB（参考値）':'不明'} / ctx ${p.context} / batch ${p.batch} / ${n}スレッド / 生成上限 ${p.normal}/${p.support} tokens（B2/C1自由会話 ${p.key==='low'?'128/128':'160/192'}） / 資料 ${p.evidence}B${p.key==='low'&&['standard','llama'].includes(selected())?' / 4GB級端末ではMiniまたはLiteを先に検証してください。':''}`;$('activeProfile').textContent=activeConfig?`稼働中：${activeConfig.profile.label} / ctx ${activeConfig.profile.context} / batch ${activeConfig.profile.batch} / ${activeConfig.threads}スレッド${activeConfig.profile.key!==p.key||activeConfig.requestedThreads!==$('threads').value||activeConfig.backend!==$('backend').value?'（設定変更は次回起動時）':''}`:'稼働中の設定：なし';}
 function env(){ $('env').textContent=`WebGPU: ${navigator.gpu?'認識あり':'なし'} / マルチスレッド条件: ${device().isolated&&device().shared?'あり':'なし（1スレッドで実行）'} / 論理CPU: ${navigator.hardwareConcurrency||'不明'}`; }
 async function setup(){if(!isSecureContext)throw Error('HTTPSまたはlocalhostで開いてください。');if(!lib)lib=await import(CDN+'index.js');if(!manager)manager=new lib.ModelManager();}
 async function lookup(){await setup();const list=await manager.getModels();for(const [key,m] of Object.entries(models)){$(key+'Cache').textContent=list.some(x=>x.url===m.url)?'保存状況：保存済み':'保存状況：未保存';}return list;}
@@ -67,7 +67,7 @@ async function dispose(){ready=false;current='';activeConfig=null;$('benchResult
 function resetChat(){dialogueState=newState();$('dialogueTrace').textContent='まだ会話がありません。';sourceManager.reset();history=[];transcriptEntries=[];clearCopy();lastAnswer='';$('chat').replaceChildren();$('metrics').textContent='生成時間・トークン数：—';stopTTS();}
 function progress({loaded,total}){const el=$('progress');el.hidden=false;if(total>0){el.value=Math.min(100,100*loaded/total);setStatus(`取得中 ${Math.round(loaded/1e6)} / ${Math.round(total/1e6)} MB (${Math.floor(el.value)}%)`);}else{el.removeAttribute('value');setStatus(`取得中 ${Math.round(loaded/1e6)} MB`);}}
 async function load(kind){if(busy)return;const key=selected(),m=models[key],file=$('file').files[0];
- if(key==='standardCompact'&&!$('acceptGemma').checked){setStatus('Gemmaの利用条件への同意が必要です。',true);return;}
+ if(key==='llama'&&!$('acceptLlama').checked){setStatus('Llamaの利用条件への同意が必要です。',true);return;}
  if(kind==='local'&&(!file||file.name!==m.name)){setStatus(`選択中の${m.label}には ${m.name} を指定してください。`,true);return;}
  if(kind==='download'&&!confirm(`${m.label} の未保存モデルは約${m.size}MB通信します。学校の一斉ダウンロードは避けてください。開始しますか？`))return;
  busy=true;controls();setStatus('推論エンジンを準備中…');
@@ -80,27 +80,15 @@ async function load(kind){if(busy)return;const key=selected(),m=models[key],file
  }catch(e){console.error(e);if(next)try{await next.exit();}catch{}setStatus('起動エラー：'+(e.message||e),true);}finally{busy=false;$('progress').hidden=true;controls();}}
 function bubble(role,text,refs=[]){const timestamp=localTimestamp(new Date());transcriptEntries.push({role,text,refs,timestamp});updateCopy();const box=document.createElement('article');box.className='bubble '+role;const who=document.createElement('div');who.className='who';who.textContent=role==='user'?'You':'Alex';const clock=document.createElement('time');clock.className='chat-timestamp';clock.dateTime=timestamp.iso;clock.textContent=timestamp.time;clock.title=timestamp.full;clock.setAttribute('aria-label',timestamp.full);who.append(' ',clock);const content=document.createElement('div');content.className='content';content.textContent=text;box.append(who,content);if(role==='assistant'){const b=document.createElement('button');b.type='button';b.textContent='▶ もう一度';b.onclick=()=>{if(!voiceMode()||busy||recognition||preparing)return;clearLiveTimer();speak(text);};box.append(b);sourceManager.appendRefs(box,refs);}$('chat').querySelector('.empty')?.remove();$('chat').append(box);$('chat').scrollTop=$('chat').scrollHeight;return box;}
 function chatOptions(key,instruction,prior,text){
+ // All four selected Instruct GGUFs use their embedded chat templates (jinja:true).
  const turns=[...prior.map(x=>({...x})),{role:'user',content:text}];
- if(key==='standardCompact'){
-  // Gemma templates vary in system-role support. Fold instructions into first user turn.
-  turns[0].content=instruction+'\n\nLearner: '+turns[0].content;
-  return {messages:turns};
- }
- if(key==='litePlus'){
-  // Qwen3 template hard switch; /no_think is a fallback for templates supporting soft switches.
-  turns[turns.length-1].content+='\n/no_think';
-  return {messages:[{role:'system',content:instruction},...turns],chat_template_kwargs:{enable_thinking:false}};
- }
  return {messages:[{role:'system',content:instruction},...turns]};
 }
 function visibleAnswer(raw,key){
  if(typeof raw!=='string')return '';
- if(key==='litePlus'){
-  // Never show/read a truncated thinking block. The API may separate reasoning_content itself.
-  if(/<think>/i.test(raw)&&!/<\/think>/i.test(raw))return '';
-  raw=raw.replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^[\s\S]*?<\/think>/i,'');
- }
- return raw.trim();
+ // Defensive filtering, regardless of model. Do not present truncated reasoning markup.
+ if(/<think>/i.test(raw)&&!/<\/think>/i.test(raw))return '';
+ return raw.replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
 }
 // Shared adapter used by both the actual chat and the real-model diagnostic.
 async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
@@ -188,7 +176,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.6',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.7',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -291,18 +279,18 @@ for(const id of ['profile','threads','backend'])$(id).onchange=updateProfile;
 $('releaseSpeech').onclick=()=>{if(busy||preparing||recognition||tts||live)return;closeASR();$('asrStatus').textContent='Whisperのメモリを解放しました。キャッシュは保持します。';controls();};
 $('bench').onclick=async()=>{if(!ready||busy||preparing||recognition||tts||live)return;const cfg=activeConfig;if(!cfg)return;busy=true;controller=new AbortController();controls();const signal=controller.signal;const samples=[];try{for(const [i,q] of ['Describe a favorite food in two simple English sentences.','Describe a rainy day in two simple English sentences.'].entries()){if(signal.aborted)throw new DOMException('Stopped','AbortError');$('benchResult').textContent=`測定中 ${i+1}/2（Alexを停止で中止）`;const opts=chatOptions(current,'Reply in simple English, two short sentences.',[],q),t=performance.now();const res=await engine.createChatCompletion({...opts,max_tokens:48,temperature:0.1,top_p:0.9,cache_prompt:false,stream:false,abortSignal:signal});if(signal.aborted)throw new DOMException('Stopped','AbortError');const text=visibleAnswer(res.choices?.[0]?.message?.content,current);if(!text)throw Error('応答本文がありません。');samples.push({seconds:(performance.now()-t)/1000,tokens:res.usage?.completion_tokens,text});}const m=benchmarkSummary(samples,cfg.profile);$('benchResult').textContent=`${models[current].label} / ${cfg.profile.label} / 平均 ${m.avg?.toFixed(2)??'不明'}秒 / ${m.rate===null?'tokens/s 不明':m.rate.toFixed(1)+' tokens/s（入力処理込み・'+m.tokenSamples+'/2件）'}\n${samples.map((s,i)=>`${i+1}: ${s.seconds.toFixed(2)}秒 / ${s.tokens??'不明'} tokens / ${s.text}`).join('\n')}\n${m.advice} 設定は自動変更しません。`; }catch(e){$('benchResult').textContent=signal.aborted?'測定を中止しました。':'測定エラー：'+e.message;}finally{controller=null;busy=false;controls();}};
 $('chatMode').onchange=()=>{if(!voiceMode()){pauseLive();if(recognition||preparing)cancelMic();stopTTS();voiceStatus('文字モードに切り替えました。');}else{voiceStatus('音声モードに切り替えました。「話す」または「連続音声会話を開始」を押してください。');}controls();};
-document.querySelectorAll('input[name=model]').forEach(x=>x.addEventListener('change',()=>{controls();}));$('acceptGemma').onchange=controls;
+document.querySelectorAll('input[name=model]').forEach(x=>x.addEventListener('change',()=>{controls();}));$('acceptLlama').onchange=controls;
 updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();cancelMic();stopTTS();controller?.abort();closeASR();});env();controls();
 
 // Fixed synthetic turns: real app adapter, no learner transcript or personal data. One click.
 let longReport=null;
-function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.6-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.7-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('diagLongSave').onclick=saveLongReport;
 async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||tts||live)return;
  const longInputs=['My first concert was in Osaka.','I went to Lisbon last spring.','I dislike coffee.','I like miso ramen.','I put eggs on ramen.','I eat ramen at home.','I like science fiction movies.','I watched a movie yesterday.','I like music.','I enjoy reading books.','I collect stamps.','I like hiking.','I am learning to play the violin.','I bought the violin second-hand.','The instrument belonged to a retired teacher.','I like old cameras.','New cameras are not always better.','Limitations make photography interesting.','Learning English takes effort.','The process matters as much as the result.','I disagree. Convenience matters to me.','I like quiet places.','I enjoy drawing.','I play games at home.','Where was my first concert?','Where did I travel last spring?','Do I like coffee?','Who owned my violin before me?','What did I say about ramen?','I enjoy reading books.'];
  const themeInputs=['hi','I rake miso ramen','its deep broth. it has great impression','I like its rich taste.','The noodles are soft.','I put eggs on it.','At home.','I like garlic.','Because it is warm.','It reminds me of winter.','I like the smell.',"Let's talk about cameras."];
  const tasks=kind==='theme'?['A1','A2','B1','B2','C1'].flatMap(level=>themeInputs.map((input,j)=>({input,level,topic:'Food',reset:j===0,expected:j===0?'food':j===11?'camera':'ramen',expectedTurns:j===0?0:j===11?1:j}))):longInputs.map((input,i)=>({input,level:i<6?'A1':i<12?'A2':i<15?'B1':i<18?'B2':i<24?'C1':'B1',topic:'Free talk'}));
- longReport={version:'0.3.6',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ longReport={version:'0.3.7',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
  const checkpoint=()=>{try{localStorage.setItem('alex-v036-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
  try{if(!ready){$('diagLongStatus').textContent='保存済みモデルを起動中…';await load('cached');if(!ready)throw Error($('status').textContent);}
  busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};

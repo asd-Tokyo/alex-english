@@ -1,3 +1,44 @@
+# Alex English Conversation ver. 0.3.7 — 4モデル構成
+
+## 今回の変更
+
+モデル選択画面を以下の順番に変更。従来の Qwen3 0.6B と Gemma 3 1B の選択肢・専用アダプタ・Gemma同意欄は廃止した。新規の2モデルも既存のwllama 4.0.0で動かす設計。全モデルの会話フレームは共通。
+
+| 表示名 | GGUFファイル | 容量目安 | ライセンス |
+|---|---|---:|---|
+| Qwen2.5 Lite（初期選択・おすすめ） | Qwen2.5-0.5B-Instruct-Q4_K_M.gguf | 約400 MB（配布元398 MB） | Apache-2.0 |
+| SmolLM2 Mini | SmolLM2-135M-Instruct-Q4_K_M.gguf | 約105 MB | Apache-2.0 |
+| Llama 3.2 1B | Llama-3.2-1B-Instruct-Q4_K_M.gguf | 約808 MB | Llama 3.2 Community License |
+| Qwen2.5 Standard | Qwen2.5-1.5B-Instruct-Q4_K_M.gguf | 約986 MB | Apache-2.0 |
+
+配布元は全てbartowskiの公開GGUF。ファイル名と配布ページを照合した。
+
+- https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
+- https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF
+- https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF
+- https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
+
+GGUF本体はZIPに含まない。従来のQwen2.5 0.5B/1.5BのURLは変更せず、同一サイト・同一ブラウザの既存キャッシュを再利用可能。MiniとLlamaは未保存なら初回取得が必要。モデル選択だけでは自動取得されない。選択したモデルのみを取得・起動し、旧モデルを解放してから新モデルをロードする。モデルの再起動・切替で会話はリセットする（旧仕様を維持）。旧Gemma/Qwen3の保存データは自動削除しない。不要になった場合は以前の版で個別に削除できる。サイトデータの一括削除は他のモデルや音声キャッシュも消すため注意。
+
+Llama選択時は独自規約・利用ポリシーの同意が必要。画面・legal.html・NOTICE.txtにBuilt with Llamaと権利表示、規約全文へのリンクを追加した。モデル本体を再配布する際は配布元の完全なライセンス文書等を確認すること。
+
+## 維持した仕様
+
+- A1の関連WH質問1つ、自然なフィラー、10往復以上のテーマ保持。
+- A2〜C1の談話制御、40往復のJS記憶、最大30往復の予算付き入力、意味監査、キャッシュ再利用。
+- 日本語入力を勧める会話画面の案内は復活させない。モデルカードの日本語対応説明はモデル特性の表示であり、入力を勧めるものではない。
+- 音声認識・読み上げ、RAG、タイムスタンプ、コピー、教員用の自動診断。
+
+## 更新と実機試験
+
+ZIP直下の20ファイルを従来のGitHub Pagesリポジトリのルートに上書きする。tests/は公開不要。強制再読み込みしてPROTOTYPE 0.3.7を確認。初回はCPUで1モデルずつ起動を試す。既存の教員向け診断機能で同条件の会話・速度を比較できる。LlamaやMiniで日本語・長い指示の品質は保証しない。
+
+Node.js 435/435、Chromium統合24/24群合格。実際のモデル本体のロード・推論・速度はこの版では未検証。ブラウザ試験ではwllamaのAPIを模擬し、実装上のメッセージ・モデル選択・ロード・解放・キャッシュの分岐を確認した。実GGUFの埋め込みテンプレートとの互換性は実機で確認する必要がある。
+
+---
+
+## 以下は過去版の記録（旧モデル構成・旧更新手順を含む）
+
 # Alex English Conversation ver. 0.3.6 — A1のWH質問・自然な相づち
 
 ## 0.3.6の変更点

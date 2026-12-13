@@ -1,24 +1,27 @@
-Alex English Conversation ver. 0.3.3 — Third-party notices
+Alex English Conversation ver. 0.3.7 — Third-party notices
 
 This package contains the application source only. Models and runtime
 libraries are fetched separately from their respective distributors.
 Their own licenses, notices, and conditions apply. The application source
 license has not yet been designated by its publisher.
 
-Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms
-Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited_use_policy/
-Original model: https://huggingface.co/google/gemma-3-1b-it
-GGUF: https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF
+Built with Llama.
+Llama 3.2 is licensed under the Llama 3.2 Community License,
+Copyright © Meta Platforms, Inc. All Rights Reserved.
+License: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct/blob/main/LICENSE.txt
+Acceptable Use Policy: https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md
+GGUF: https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF
 
 Qwen Team / Alibaba Cloud — Apache License 2.0
 https://www.apache.org/licenses/LICENSE-2.0
 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-https://huggingface.co/Qwen/Qwen3-0.6B
+Hugging Face — SmolLM2-135M-Instruct — Apache License 2.0
+https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 GGUF distributions by bartowski:
 https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
 https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
-https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF
+https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF
 
 wllama 4.0.0 — MIT
 https://github.com/ngxson/wllama
