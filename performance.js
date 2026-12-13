@@ -1,0 +1,11 @@
+// Local, conservative device profiles. Browser RAM is a coarse hint, not free memory.
+export const PROFILES=Object.freeze({
+ low:Object.freeze({label:'省リソース',context:1024,batch:32,threads:2,normal:88,support:112,evidence:800,hits:2,history:1000,pairs:2,previous:160}),
+ standard:Object.freeze({label:'標準',context:2048,batch:64,threads:4,normal:128,support:192,evidence:1600,hits:4,history:2400,pairs:5,previous:320}),
+ high:Object.freeze({label:'高性能',context:4096,batch:128,threads:8,normal:128,support:192,evidence:2400,hits:6,history:5200,pairs:10,previous:480})
+});
+export function chooseProfile(memory,cores){return Number.isFinite(memory)&&memory>=8&&Number.isFinite(cores)&&cores>=2?'standard':'low';} // high only manual: deviceMemory is generally capped at 8.
+export function resolveProfile(choice,device={}){const key=choice==='auto'?chooseProfile(device.memory,device.cores):Object.hasOwn(PROFILES,choice)?choice:'low';return {key,...PROFILES[key]};}
+export function threadCount(profile,requested,device={}){if(!device.isolated||!device.shared)return 1;const cores=Number.isFinite(device.cores)&&device.cores>0?Math.floor(device.cores):2;const n=requested==='auto'?profile.threads:Number(requested);return Math.max(1,Math.min(cores,profile.threads,Number.isFinite(n)&&n>=1?Math.floor(n):1));}
+export function loadConfig(profile,threads,gpu){return {n_ctx:profile.context,n_batch:profile.batch,n_ubatch:profile.batch,n_threads:threads,n_gpu_layers:gpu?999:0,flash_attn:false,jinja:true,n_parallel:1};}
+export function benchmarkSummary(samples,profile){const valid=samples.filter(s=>Number.isFinite(s.seconds)&&s.seconds>0&&Number.isFinite(s.tokens)&&s.tokens>0);const seconds=samples.filter(s=>Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.seconds);const avg=seconds.length?seconds.reduce((a,b)=>a+b,0)/seconds.length:null;const rate=valid.length?valid.reduce((a,s)=>a+s.tokens,0)/valid.reduce((a,s)=>a+s.seconds,0):null;let advice='速度判定に必要なトークン数が得られません。応答時間と内容を目視で評価してください。';if(rate!==null){advice=rate<3?'文字モード・Liteを優先。':rate<5?'Lite・省リソース設定を比較してください。':rate<8?'現設定で試用し、音声を含めた待ち時間を確認。':'現設定は有望。音声を含めた待ち時間も測定してください。';if(rate<5&&profile.key!=='low')advice+=' 次回起動時に省リソースを試す価値があります。';}return {avg,rate,advice,tokenSamples:valid.length};}

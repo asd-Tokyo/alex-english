@@ -1,4 +1,4 @@
-Alex English Conversation ver. 0.2.3 — Third-party notices
+Alex English Conversation ver. 0.2.9 — Third-party notices
 
 This package contains the application source only. Models and runtime
 libraries are fetched separately from their respective distributors.
@@ -36,3 +36,15 @@ ONNX conversion: https://huggingface.co/onnx-community/whisper-tiny
 This application is not an official product of any of the above projects.
 If redistributing any third-party model or runtime itself, obtain and
 include its complete license and copyright notices as required.
+
+PDF.js 5.4.624 — Apache License 2.0 (Mozilla and contributors)
+https://github.com/mozilla/pdf.js
+https://www.apache.org/licenses/LICENSE-2.0
+Wikipedia article extracts — Wikipedia contributors, generally CC BY-SA 4.0;
+see each article for additional rights notices. Excerpts are shortened.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
+
+PDF.js CDN distribution: jsDelivr; fallback: unpkg (same version).
+https://www.jsdelivr.com/
+https://unpkg.com/

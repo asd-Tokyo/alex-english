@@ -1,3 +1,8 @@
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.2.9';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.2.9';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.2.9';
+import {initDiagnostics} from './diagnostics.js?v=0.2.9';
+import {initSources,formatRefs} from './sources.js?v=0.2.9';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -10,6 +15,22 @@ const $=id=>document.getElementById(id), selected=()=>document.querySelector('in
 let lib, manager, engine, ready=false, busy=false, current='', history=[], controller, lastAnswer='', recognition=null, preparing=false, tts=false, live=false, liveTimer=null, speechEpoch=0, micEpoch=0, micTimer=null, utterance=null, stopMicNow=null;
 const setStatus=(t,error=false)=>{$('status').textContent=t;$('status').classList.toggle('error',error)};
 const selectedModel=()=>models[selected()];
+let activeConfig=null;
+const device=()=>({memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,isolated:globalThis.crossOriginIsolated,shared:typeof SharedArrayBuffer!=='undefined'});
+const requestedProfile=()=>resolveProfile($('profile').value,device());
+const sourceManager=initSources(()=>activeConfig?.profile||requestedProfile());
+// Full visible transcript; model context history is deliberately much shorter.
+let transcriptEntries=[], copyEpoch=0;
+function updateCopy(){ $('copyChat').disabled=transcriptEntries.length===0; }
+function clearCopy(){copyEpoch++;$('copyStatus').textContent='';$('copyFallback').hidden=true;$('copyText').value='';updateCopy();}
+function formatTranscript(){return transcriptEntries.map(({role,text,refs})=>`${role==='user'?'You':'Alex'}: ${text}${refs?.length?'\n参照資料（AIへの入力）:\n'+formatRefs(refs):''}`).join('\n\n');}
+async function copyChat(){
+ const text=formatTranscript();if(!text)return;
+ const epoch=++copyEpoch;$('copyFallback').hidden=true;$('copyText').value='';$('copyStatus').textContent='';
+ try{if(!navigator.clipboard?.writeText)throw Error('Clipboard API unavailable');await navigator.clipboard.writeText(text);if(epoch===copyEpoch)$('copyStatus').textContent='チャット全文をコピーしました。';}
+ catch(e){if(epoch!==copyEpoch)return;$('copyText').value=text;$('copyFallback').hidden=false;$('copyStatus').textContent='自動コピーできませんでした。下の全文を手動でコピーしてください。';$('copyText').focus();$('copyText').select();}
+}
+$('copyChat').onclick=copyChat;$('closeCopy').onclick=clearCopy;
 const voiceMode=()=>$('chatMode').value==='voice';
 function updateRate(){const v=Number($('rate').value);$('rateValue').textContent=v.toFixed(2)+'×';$('rate').setAttribute('aria-valuetext',v.toFixed(2)+'倍');}
 function controls(){
@@ -19,10 +40,10 @@ function controls(){
  $('modeHint').textContent=audio?'音声と文字入力が使えます。Alexの応答を読み上げます。':'文字入力・文字応答のみ。マイクと自動読み上げは停止します。会話履歴はそのままです。';
  const locked=busy||preparing||!!recognition||tts||live;
  $('gemmaConsent').hidden=selected()!=='standardCompact';$('acceptGemma').disabled=locked||(ready&&current==='standardCompact');
- for(const id of ['cached','download','check','local','remove','unload','backend','threads','file','reset','topic','level'])$(id).disabled=locked;
+ for(const id of ['cached','download','check','local','remove','unload','backend','threads','profile','file','reset','topic','level'])$(id).disabled=locked;
  document.querySelectorAll('input[name=model]').forEach(x=>x.disabled=locked);
  if(selected()==='standardCompact'&&!$('acceptGemma').checked){for(const id of ['cached','download','local'])$(id).disabled=true;}
- $('message').disabled=busy||preparing||!!recognition;
+ $('message').disabled=busy||preparing||!!recognition; $('ragMode').disabled=locked; $('sourceScope').disabled=locked;
  for(const id of ['send','help','start'])$(id).disabled=!ready||busy||preparing||!!recognition;
  $('mic').disabled=!audio||busy||preparing||!!recognition?.transcribing; $('mic').textContent=recognition?.transcribing?'文字起こし中…':recognition?'■ 話し終わった':'🎙 話す'+(tts?'（割り込み）':ready?'':'・認識テスト');
  $('stop').disabled=!controller&&!tts&&!recognition&&!preparing&&!live;
@@ -31,13 +52,15 @@ function controls(){
  $('live').setAttribute('aria-pressed',String(live));
  for(const id of ['lang','allowCloud','installSpeech','checkSpeech','autoSend'])$(id).disabled=!audio||live||preparing||!!recognition;
  $('allowCloud').disabled=!audio||$('lang').value==='auto'||live||preparing||!!recognition; $('installSpeech').disabled=!audio||busy||live||preparing||!!recognition||tts; $('voicePreview').disabled=!audio||busy||preparing||!!recognition||live; $('voiceSelect').disabled=!audio||tts||busy||preparing||!!recognition||live;
+ $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
  $('voiceMode').textContent=!audio?'文字モード':live?'連続会話：ON（交互通話）': '連続会話：OFF';
 }
-function env(){ $('env').textContent=`WebGPU: ${navigator.gpu?'認識あり':'なし'} / マルチスレッド条件: ${crossOriginIsolated?'あり':'なし（1スレッドで実行）'} / 論理CPU: ${navigator.hardwareConcurrency||'不明'}`; }
+function updateProfile(){const p=requestedProfile(),d=device(),n=threadCount(p,$('threads').value,d);$('profileBadge').textContent='・'+p.label;$('profileInfo').textContent=`${p.label} / RAM ${Number.isFinite(d.memory)?'約'+d.memory+'GB（参考値）':'不明'} / ctx ${p.context} / batch ${p.batch} / ${n}スレッド / 生成上限 ${p.normal}/${p.support} tokens / 資料 ${p.evidence}B${p.key==='low'&&['standard','standardCompact'].includes(selected())?' / 4GB級端末ではLiteを先に検証してください。':''}`;$('activeProfile').textContent=activeConfig?`稼働中：${activeConfig.profile.label} / ctx ${activeConfig.profile.context} / batch ${activeConfig.profile.batch} / ${activeConfig.threads}スレッド${activeConfig.profile.key!==p.key||activeConfig.requestedThreads!==$('threads').value||activeConfig.backend!==$('backend').value?'（設定変更は次回起動時）':''}`:'稼働中の設定：なし';}
+function env(){ $('env').textContent=`WebGPU: ${navigator.gpu?'認識あり':'なし'} / マルチスレッド条件: ${device().isolated&&device().shared?'あり':'なし（1スレッドで実行）'} / 論理CPU: ${navigator.hardwareConcurrency||'不明'}`; }
 async function setup(){if(!isSecureContext)throw Error('HTTPSまたはlocalhostで開いてください。');if(!lib)lib=await import(CDN+'index.js');if(!manager)manager=new lib.ModelManager();}
 async function lookup(){await setup();const list=await manager.getModels();for(const [key,m] of Object.entries(models)){$(key+'Cache').textContent=list.some(x=>x.url===m.url)?'保存状況：保存済み':'保存状況：未保存';}return list;}
-async function dispose(){ready=false;current='';if(engine){const old=engine;engine=null;await old.exit();}}
-function resetChat(){history=[];lastAnswer='';$('chat').replaceChildren();$('metrics').textContent='生成時間・トークン数：—';stopTTS();}
+async function dispose(){ready=false;current='';activeConfig=null;$('benchResult').textContent='モデル起動後に測定できます。';if(engine){const old=engine;engine=null;await old.exit();}}
+function resetChat(){sourceManager.reset();history=[];transcriptEntries=[];clearCopy();lastAnswer='';$('chat').replaceChildren();$('metrics').textContent='生成時間・トークン数：—';stopTTS();}
 function progress({loaded,total}){const el=$('progress');el.hidden=false;if(total>0){el.value=Math.min(100,100*loaded/total);setStatus(`取得中 ${Math.round(loaded/1e6)} / ${Math.round(total/1e6)} MB (${Math.floor(el.value)}%)`);}else{el.removeAttribute('value');setStatus(`取得中 ${Math.round(loaded/1e6)} MB`);}}
 async function load(kind){if(busy)return;const key=selected(),m=models[key],file=$('file').files[0];
  if(key==='standardCompact'&&!$('acceptGemma').checked){setStatus('Gemmaの利用条件への同意が必要です。',true);return;}
@@ -48,11 +71,10 @@ async function load(kind){if(busy)return;const key=selected(),m=models[key],file
  await dispose();resetChat();setStatus('モデルをメモリへ読み込み中…');
  next=new lib.Wllama({default:CDN+'wasm/wllama.wasm'},{modelManager:manager,allowOffline:true});
  const gpu=$('backend').value==='gpu';if(gpu&&!navigator.gpu)throw Error('WebGPU非対応です。CPUを選択してください。');
- const threads=crossOriginIsolated?($('threads').value==='auto'?Math.min(4,navigator.hardwareConcurrency||2):Number($('threads').value)):1;
- await next.loadModel(source,{n_ctx:1024,n_batch:32,n_ubatch:32,n_threads:threads,n_gpu_layers:gpu?999:0,flash_attn:false,jinja:true,n_parallel:1});engine=next;next=null;ready=true;current=key;setStatus(`${m.label} 起動完了 / ${gpu?'WebGPU（指定）':'CPU指定'} / ${engine.getNumThreads()}スレッド`);try{await lookup();}catch(e){console.warn(e);} $('message').focus();
+ const profile=requestedProfile(),threads=threadCount(profile,$('threads').value,device());
+ await next.loadModel(source,loadConfig(profile,threads,gpu));engine=next;next=null;ready=true;current=key;activeConfig={profile,threads:engine.getNumThreads(),requestedThreads:$('threads').value,backend:$('backend').value};$('benchResult').textContent='このモデル・設定で測定できます。';setStatus(`${m.label} 起動完了 / ${gpu?'WebGPU（指定）':'CPU指定'} / ${engine.getNumThreads()}スレッド`);try{await lookup();}catch(e){console.warn(e);} $('message').focus();
  }catch(e){console.error(e);if(next)try{await next.exit();}catch{}setStatus('起動エラー：'+(e.message||e),true);}finally{busy=false;$('progress').hidden=true;controls();}}
-function bubble(role,text){const box=document.createElement('article');box.className='bubble '+role;const who=document.createElement('div');who.className='who';who.textContent=role==='user'?'You':'Alex';const content=document.createElement('div');content.className='content';content.textContent=text;box.append(who,content);if(role==='assistant'){const b=document.createElement('button');b.type='button';b.textContent='▶ もう一度';b.onclick=()=>{if(!voiceMode()||busy||recognition||preparing)return;clearLiveTimer();speak(text);};box.append(b);}$('chat').querySelector('.empty')?.remove();$('chat').append(box);$('chat').scrollTop=$('chat').scrollHeight;return box;}
-function prompt(user,mode){const level=$('level').value,limit=level==='A1'?25:level==='A2'?40:60;let s=`You are Alex, a fictional friendly 24-year-old Canadian in Vancouver. You work in IT and like ramen, movies, cameras and games. Talk as a friend to a Japanese student. Use safe school topics. Level ${level}. Use simple English, at most ${limit} English words. Share an opinion or experience. Ask at most one question; do not ask every turn. Do not request personal information. `;if(mode==='help'||/[\u3040-\u30ff\u3400-\u9fff]/.test(user))s+='If the learner needs Japanese help, explain briefly in Japanese and give one correct, simple English example. Keep the meaning, including time words. ';else s+='Reply in English. Recast mistakes naturally. ';if(history.slice(-4).filter(x=>x.role==='assistant').length===2&&history.filter(x=>x.role==='assistant').slice(-2).every(x=>x.content.includes('?')))s+='Do not ask any question in this reply. ';return s;}
+function bubble(role,text,refs=[]){transcriptEntries.push({role,text,refs});updateCopy();const box=document.createElement('article');box.className='bubble '+role;const who=document.createElement('div');who.className='who';who.textContent=role==='user'?'You':'Alex';const content=document.createElement('div');content.className='content';content.textContent=text;box.append(who,content);if(role==='assistant'){const b=document.createElement('button');b.type='button';b.textContent='▶ もう一度';b.onclick=()=>{if(!voiceMode()||busy||recognition||preparing)return;clearLiveTimer();speak(text);};box.append(b);sourceManager.appendRefs(box,refs);}$('chat').querySelector('.empty')?.remove();$('chat').append(box);$('chat').scrollTop=$('chat').scrollHeight;return box;}
 function chatOptions(key,instruction,prior,text){
  const turns=[...prior.map(x=>({...x})),{role:'user',content:text}];
  if(key==='standardCompact'){
@@ -76,9 +98,30 @@ function visibleAnswer(raw,key){
  }
  return raw.trim();
 }
-async function send(text,mode='normal'){text=text.trim().slice(0,240);if(!ready||busy||recognition||preparing||!text)return;clearLiveTimer();stopTTS();busy=true;controller=new AbortController();controls();bubble('user',text);const prior=history.slice(-4);const options=chatOptions(current,prompt(text,mode),prior,text);const t=performance.now();setStatus(`${models[current].label}：考えています…`);
- try{const res=await engine.createChatCompletion({...options,max_tokens:mode==='help'||/[\u3040-\u30ff\u3400-\u9fff]/.test(text)?100:80,temperature:0.55,top_p:0.9,stream:false,abortSignal:controller.signal});if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');const raw=res.choices?.[0]?.message?.content;const answer=visibleAnswer(raw,current);if(!answer)throw Error(current==='litePlus'?'Qwen3の応答本文がありません。非思考設定の互換性を確認するか、Liteを試してください。':'空の応答です。');history.push({role:'user',content:text},{role:'assistant',content:answer});history=history.slice(-8);lastAnswer=answer;bubble('assistant',answer);const sec=(performance.now()-t)/1000,n=res.usage?.completion_tokens; $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒${typeof n==='number'?` / ${n} tokens / 平均 ${(n/Math.max(sec,.001)).toFixed(1)} tokens/s（入力処理を含む）`:''}`;setStatus('会話できます。');if(voiceMode())speak(answer);
- }catch(e){console.error(e);setStatus(controller.signal.aborted?'生成を停止しました。':'生成エラー：'+(e.message||e),!controller.signal.aborted);pauseLive();}finally{controller=null;busy=false;controls();scheduleLive();}}
+async function send(text,mode='normal'){
+ text=text.trim().slice(0,240);if(!ready||busy||recognition||preparing||!text)return;
+ clearLiveTimer();stopTTS();busy=true;controller=new AbortController();controls();bubble('user',text);
+ try{
+ const profile=activeConfig?.profile||requestedProfile();const ctx=sourceManager.context(text,mode);const recent=history.slice(-profile.pairs*2);
+ const policy=makePolicy({user:text,mode,level:$('level').value,rag:ctx?.mode||(sourceManager.mode()==='free'?'':sourceManager.mode()),prior:recent});
+ if(ctx?.missing){const answer=enforceAnswer(ctx.message,policy).text;bubble('assistant',answer);lastAnswer=answer;remember(text,answer);pauseLive();setStatus('資料を確認してください。');if(voiceMode())speak(answer);return;}
+ // RAG uses the same conversational policy; previous responses are not evidence.
+ const previous=ctx&&lastAnswer&&(ctx.continued||mode==='help')&&mode!=='start'?'\nPrevious reply (context only, not evidence): '+inert(lastAnswer.slice(0,profile.previous)):'';
+ const options=chatOptions(current,policy.instruction,ctx?[]:boundedHistory(recent,profile.history),ctx?ctx.text+previous:text);
+ const t=performance.now();setStatus(`${models[current].label}：考えています…`);
+ const res=await engine.createChatCompletion({...options,max_tokens:policy.support?profile.support:profile.normal,temperature:0.45,top_p:0.9,stream:false,abortSignal:controller.signal});
+ if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
+ const raw=visibleAnswer(res.choices?.[0]?.message?.content,current);
+ if(!raw)throw Error(current==='litePlus'?'Qwen3の応答本文がありません。非思考設定の互換性を確認するか、Liteを試してください。':'空の応答です。');
+ const checked=enforceAnswer(raw,policy),answer=checked.text;
+ remember(text,answer);lastAnswer=answer;bubble('assistant',answer,ctx?.refs||[]);
+ const sec=(performance.now()-t)/1000,n=res.usage?.completion_tokens;
+ $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒${typeof n==='number'?` / ${n} tokens / 平均 ${(n/Math.max(sec,.001)).toFixed(1)} tokens/s（入力処理を含む）`:''} / 英語 ${checked.final.words}語${checked.final.wordOK?'':'（目安超過）'}${checked.changes.length?' / '+checked.changes.join('・'):''}`;
+ setStatus('会話できます。');if(voiceMode())speak(answer);
+ }catch(e){console.error(e);setStatus(controller.signal.aborted?'生成を停止しました。':'生成エラー：'+(e.message||e),!controller.signal.aborted);pauseLive();}
+ finally{controller=null;busy=false;controls();scheduleLive();}
+}
+function remember(user,answer){history.push({role:'user',content:user},{role:'assistant',content:answer});history=history.slice(-20);}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const voiceSupported=()=>$('lang').value==='auto'?!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder&&window.AudioContext&&window.Worker):!!SR;
 function refreshVoices(){const select=$('voiceSelect'),prev=select.value;select.replaceChildren();const add=(value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;select.append(o);};add('','自動選択（端末内）');for(const v of window.speechSynthesis?.getVoices()||[])if(v.localService&&/^en/i.test(v.lang))add(v.voiceURI,`${v.name} (${v.lang})`);if([...select.options].some(o=>o.value===prev))select.value=prev;}
@@ -95,28 +138,37 @@ function speak(text){
  if(!voiceMode())return;
  clearLiveTimer();stopTTS();
  if(!window.speechSynthesis){voiceStatus('読み上げ非対応。');pauseLive();return;}
- const voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^en/i.test(v.lang));const voice=voices.find(v=>v.voiceURI===$('voiceSelect').value)||voices.find(v=>/^en[-_]US/i.test(v.lang))||voices[0];
- if(!voice){voiceStatus('端末内の英語音声が見つかりません。端末設定で英語音声を追加してください。');pauseLive();return;}
- const english=(text.match(/[A-Za-z][A-Za-z\s0-9'’.,!?;:\-]*/g)||[]).join(' ').trim();if(!english){scheduleLive();return;}
- const epoch=speechEpoch;const u=new SpeechSynthesisUtterance(english);utterance=u;u.voice=voice;u.lang=voice.lang;u.rate=Number($('rate').value);tts=true;controls();
- u.onstart=()=>{if(epoch===speechEpoch)voiceStatus(`Alexが発話中：${voice.name}`);};
- u.onend=()=>{if(epoch!==speechEpoch)return;tts=false;utterance=null;voiceStatus('Alexの発話が終了しました。');controls();scheduleLive();};
- u.onerror=e=>{if(epoch!==speechEpoch)return;tts=false;utterance=null;voiceStatus('読み上げエラー：'+e.error);pauseLive();controls();};
- try{speechSynthesis.speak(u);}catch(e){stopTTS();pauseLive();voiceStatus('読み上げエラー：'+e.message);}
+ const voices=speechSynthesis.getVoices().filter(v=>v.localService),en=voices.filter(v=>/^en/i.test(v.lang)),ja=voices.filter(v=>/^ja/i.test(v.lang));
+ const english=en.find(v=>v.voiceURI===$('voiceSelect').value)||en.find(v=>/^en[-_]US/i.test(v.lang))||en[0];
+ const japanese=ja.find(v=>/^ja[-_]JP/i.test(v.lang))||ja[0];
+ if(!english){voiceStatus('端末内の英語音声が見つかりません。端末設定で英語音声を追加してください。');pauseLive();return;}
+ const parts=speechSegments(text),missingJa=parts.some(p=>p.lang==='ja')&&!japanese;
+ const queue=parts.map(p=>({...p,voice:p.lang==='ja'?japanese:english})).filter(p=>p.voice);
+ if(missingJa)logVoice('端末内の日本語音声がないため日本語部分は文字表示のみです。');
+ if(!queue.length){scheduleLive();return;}
+ const epoch=speechEpoch;tts=true;controls();let index=0;
+ function next(){if(epoch!==speechEpoch||!voiceMode())return;
+  if(index>=queue.length){tts=false;utterance=null;voiceStatus(missingJa?'Alexの発話が終了しました（日本語は文字表示のみ）。':'Alexの発話が終了しました。');controls();scheduleLive();return;}
+  const part=queue[index++];try{const u=new SpeechSynthesisUtterance(part.text);utterance=u;u.voice=part.voice;u.lang=part.voice.lang;u.rate=Number($('rate').value);
+  u.onstart=()=>{if(epoch===speechEpoch)voiceStatus(`Alexが発話中：${part.voice.name}`);};
+  u.onend=()=>{if(epoch===speechEpoch)next();};
+  u.onerror=e=>{if(epoch!==speechEpoch)return;stopTTS();pauseLive();voiceStatus('読み上げエラー：'+e.error);};
+  speechSynthesis.speak(u);}catch(e){stopTTS();pauseLive();voiceStatus('読み上げエラー：'+e.message);}
+ }next();
 }
 async function localState(lang){if(!SR)return 'unsupported';const r=new SR();if(!('processLocally'in r)||typeof SR.available!=='function')return 'unsupported';try{return await Promise.race([SR.available({langs:[lang],processLocally:true}),new Promise(resolve=>setTimeout(()=>resolve('unknown'),3500))]);}catch(e){logVoice('端末内認識の確認に失敗：'+e.message);return 'unknown';}}
 const recognitionErrors={'not-allowed':'マイクが許可されていません。Chromeのサイト設定とmacOSのマイク権限を確認してください。','service-not-allowed':'音声認識サービスが許可されていません。ブラウザや学校の管理設定を確認してください。','audio-capture':'マイクが見つからないか使用できません。入力装置を確認してください。','network':'外部音声認識への通信に失敗しました。接続や学校のネットワーク制限を確認してください。','no-speech':'音声を検出できませんでした。もう一度話してください。','language-not-supported':'認識言語が非対応、または端末内言語パックが未準備です。','aborted':'音声認識を中止しました。'};
 function cancelMic(){micEpoch++;if(asrPending&&preparing){closeASR();$('asrStatus').textContent='準備を中止しました。';}clearTimeout(micTimer);micTimer=null;const r=recognition;recognition=null;$('micLevel').value=0;$('micLevelText').textContent='停止中';stopMicNow=null;preparing=false;if(r)try{r.abort();}catch{}controls();}
 let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
-function closeASR(){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error('音声処理を中止しました。'));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
+function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.2.3',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.2.9',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
- };asrWorker.onerror=e=>{logVoice('Whisper worker: '+e.message);closeASR();};}
- const id=++asrId;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{closeASR();},type==='prepare'?600000:90000);asrPending={id,resolve,reject,timer};try{asrWorker.postMessage({id,type,...extra},transfer);}catch(e){closeASR();}});
+ };asrWorker.onerror=e=>{logVoice('Whisper worker: '+e.message);closeASR('Whisper worker: '+(e.message||'起動失敗')); };}
+ const id=++asrId;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{closeASR(type==='prepare'?'Whisperモデルの準備がタイムアウトしました。':'Whisperの文字起こしがタイムアウトしました。');},type==='prepare'?600000:90000);asrPending={id,resolve,reject,timer};try{asrWorker.postMessage({id,type,...extra},transfer);}catch(e){closeASR(e.message||String(e));}});
 }
 async function prepareASR(){
  if(!voiceMode())return false;
@@ -208,8 +260,36 @@ $('cached').onclick=()=>load('cached');$('download').onclick=()=>load('download'
 $('remove').onclick=async()=>{if(!confirm('選択したモデルのブラウザ保存データを削除しますか？'))return;busy=true;controls();try{const list=await lookup();if(current===selected())await dispose();const m=list.find(x=>x.url===selectedModel().url);if(m)await m.remove();await lookup();setStatus('選択モデルのキャッシュを削除しました。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('unload').onclick=async()=>{busy=true;controls();try{await dispose();setStatus('AIを停止しました。保存済みモデルは削除していません。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('form').onsubmit=e=>{e.preventDefault();const t=$('message').value;if(t.trim()){ $('message').value='';send(t);}};$('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit();}};
-$('start').onclick=()=>send(`Let's talk about ${$('topic').value.toLowerCase()}.`);$('help').onclick=()=>send(lastAnswer?'直前の英語をやさしい日本語で説明して、短い英語例文を示して。':'英会話を始めるための簡単な英語を日本語で教えて。','help');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
+$('start').onclick=()=>sourceManager.mode()==='free'?send(`Let's talk about ${$('topic').value.toLowerCase()}.`):send('Let’s talk about the material. Ask me an easy question.','start');$('help').onclick=()=>send(lastAnswer?'直前の英語をやさしい日本語で説明して、短い英語例文を示して。':'英会話を始めるための簡単な英語を日本語で教えて。','help');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
 $('rate').oninput=updateRate;
+for(const id of ['profile','threads','backend'])$(id).onchange=updateProfile;
+$('releaseSpeech').onclick=()=>{if(busy||preparing||recognition||tts||live)return;closeASR();$('asrStatus').textContent='Whisperのメモリを解放しました。キャッシュは保持します。';controls();};
+$('bench').onclick=async()=>{if(!ready||busy||preparing||recognition||tts||live)return;const cfg=activeConfig;if(!cfg)return;busy=true;controller=new AbortController();controls();const signal=controller.signal;const samples=[];try{for(const [i,q] of ['Describe a favorite food in two simple English sentences.','Describe a rainy day in two simple English sentences.'].entries()){if(signal.aborted)throw new DOMException('Stopped','AbortError');$('benchResult').textContent=`測定中 ${i+1}/2（Alexを停止で中止）`;const opts=chatOptions(current,'Reply in simple English, two short sentences.',[],q),t=performance.now();const res=await engine.createChatCompletion({...opts,max_tokens:48,temperature:0.1,top_p:0.9,cache_prompt:false,stream:false,abortSignal:signal});if(signal.aborted)throw new DOMException('Stopped','AbortError');const text=visibleAnswer(res.choices?.[0]?.message?.content,current);if(!text)throw Error('応答本文がありません。');samples.push({seconds:(performance.now()-t)/1000,tokens:res.usage?.completion_tokens,text});}const m=benchmarkSummary(samples,cfg.profile);$('benchResult').textContent=`${models[current].label} / ${cfg.profile.label} / 平均 ${m.avg?.toFixed(2)??'不明'}秒 / ${m.rate===null?'tokens/s 不明':m.rate.toFixed(1)+' tokens/s（入力処理込み・'+m.tokenSamples+'/2件）'}\n${samples.map((s,i)=>`${i+1}: ${s.seconds.toFixed(2)}秒 / ${s.tokens??'不明'} tokens / ${s.text}`).join('\n')}\n${m.advice} 設定は自動変更しません。`; }catch(e){$('benchResult').textContent=signal.aborted?'測定を中止しました。':'測定エラー：'+e.message;}finally{controller=null;busy=false;controls();}};
 $('chatMode').onchange=()=>{if(!voiceMode()){pauseLive();if(recognition||preparing)cancelMic();stopTTS();voiceStatus('文字モードに切り替えました。');}else{voiceStatus('音声モードに切り替えました。「話す」または「連続音声会話を開始」を押してください。');}controls();};
 document.querySelectorAll('input[name=model]').forEach(x=>x.addEventListener('change',()=>{controls();}));$('acceptGemma').onchange=controls;
-updateRate();window.addEventListener('pagehide',()=>{pauseLive();cancelMic();stopTTS();controller?.abort();closeASR();});env();controls();
+updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();cancelMic();stopTTS();controller?.abort();closeASR();});env();controls();
+
+initDiagnostics({isBusy:()=>busy||preparing||!!recognition||tts||live,
+ async modelTest(){if(!ready)throw Error('AIを先に起動してください。モデルの追加取得はしません。');busy=true;controller=new AbortController();controls();const t=performance.now();try{const q='When does the library open?',sources=[{id:'diagnostic',title:'Library test',chunks:makeChunks([{text:'The library opens at eight.',location:'本文'}])}],hits=retrieve(sources,q);if(!hits.length)throw Error('RAG検索結果なし');const opts=chatOptions(current,'You answer in English using only the supplied reference. Give a short answer.',[],`Reference: ${evidencePrompt(hits)}\nQuestion: ${q}`);const res=await engine.createChatCompletion({...opts,max_tokens:40,temperature:0.1,stream:false,abortSignal:controller.signal});const answer=visibleAnswer(res.choices?.[0]?.message?.content,current);if(!answer)throw Error('応答本文なし');const matched=/\beight\b|\b8(?::00)?\b/i.test(answer);return {name:'実AI・RAG '+models[current].label+' / '+(activeConfig?.profile.label||'設定不明'),state:matched?'PASS':'REVIEW',detail:answer,seconds:((performance.now()-t)/1000).toFixed(2)};}finally{busy=false;controller=null;controls();}},
+ async conversationTest(report){
+ if(!ready)throw Error('AIを先に起動してください。');busy=true;controller=new AbortController();controls();
+ const key=current,signal=controller.signal;
+ try{for(const [i,c] of comparisonCases.entries()){
+   const args={...c,level:'A1',prior:c.prior||[]},policy=makePolicy(args);
+   const user=c.reference?`<reference>\n[S1] ${c.reference}\n</reference>\nLearner: ${c.user}`:c.user;
+   const prior=c.reference?[]:args.prior;
+   // Alternate order to reduce systematic warm-up bias. Same decoding settings, no fixed seed guarantee.
+   for(const variant of i%2?['new','old']:['old','new']){
+    if(signal.aborted)throw new DOMException('Stopped','AbortError');
+    const opts=chatOptions(key,variant==='old'?oldPolicy(args):policy.instruction,prior,user),t=performance.now();
+    const res=await engine.createChatCompletion({...opts,max_tokens:policy.support?112:88,temperature:0.45,top_p:0.9,stream:false,abortSignal:signal});
+    if(signal.aborted)throw new DOMException('Stopped','AbortError');
+    const raw=visibleAnswer(res.choices?.[0]?.message?.content,key);
+    const checked=raw?enforceAnswer(raw,policy):null;
+    const metric=inspectAnswer(raw,policy),fmt=m=>`英語終端=${m.englishEnd?'○':'×'}, 質問=${m.questions}, 英語語数=${m.words}/${policy.limit}`;
+    report({name:`${models[key].label} / ${c.id} / ${variant==='old'?'旧指示':'新指示'}`,state:raw?'REVIEW':'FAIL',detail:`入力: ${c.user}\n評価観点: ${c.check}\n生出力: ${raw||'（空）'}\n${fmt(metric)}${variant==='new'&&checked?'\n制御後: '+checked.text+'\n'+fmt(checked.final)+' / 補正: '+(checked.changes.join('・')||'なし'):''}`,seconds:((performance.now()-t)/1000).toFixed(2)});
+   }
+ }}finally{busy=false;controller=null;controls();}
+ },
+ async asrTest(file){if(!asrReady)throw Error('先に音声モードの日英自動で「音声認識を準備」を実行してください。');if(file.size>5*1024*1024)throw Error('5MB以内の短いテスト音声を選択してください。');busy=true;controls();let ctx;try{ctx=new AudioContext();const decoded=await ctx.decodeAudioData(await file.arrayBuffer());if(decoded.duration>20||decoded.duration<.25)throw Error('0.25～20秒の音声を選択してください。');const offline=new OfflineAudioContext(1,Math.round(decoded.duration*16000),16000);const src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start();const audio=(await offline.startRendering()).getChannelData(0);const t=performance.now();const res=await callASR('transcribe',{audio},[audio.buffer]);return {name:'実Whisper文字起こし',state:res.text?.trim()?'REVIEW':'FAIL',detail:res.text?.trim()||'空の応答',seconds:((performance.now()-t)/1000).toFixed(2)};}finally{if(ctx)await ctx.close().catch(()=>{});busy=false;controls();}}
+});
