@@ -1,4 +1,4 @@
-import {LIMITS,clean} from './rag-core.js?v=0.3.5';
+import {LIMITS,clean} from './rag-core.js?v=0.3.6';
 const PDF_ROOTS=['https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/','https://unpkg.com/pdfjs-dist@5.4.624/'];
 let pdfPreferred=0;
 const modules=new Map();

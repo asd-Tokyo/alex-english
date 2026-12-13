@@ -1,10 +1,10 @@
-import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.5';
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.5';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.5';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.5';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.5';
-import {initDiagnostics} from './diagnostics.js?v=0.3.5';
-import {initSources,formatRefs} from './sources.js?v=0.3.5';
+import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.6';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.6';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.6';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.6';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.6';
+import {initDiagnostics} from './diagnostics.js?v=0.3.6';
+import {initSources,formatRefs} from './sources.js?v=0.3.6';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -48,7 +48,7 @@ function controls(){
  document.querySelectorAll('input[name=model]').forEach(x=>x.disabled=locked);
  if(selected()==='standardCompact'&&!$('acceptGemma').checked){for(const id of ['cached','download','local'])$(id).disabled=true;}
  $('message').disabled=busy||preparing||!!recognition; $('ragMode').disabled=locked; $('sourceScope').disabled=locked;
- for(const id of ['send','help','start'])$(id).disabled=!ready||busy||preparing||!!recognition;
+ for(const id of ['send','start'])$(id).disabled=!ready||busy||preparing||!!recognition;
  $('mic').disabled=!audio||busy||preparing||!!recognition?.transcribing; $('mic').textContent=recognition?.transcribing?'文字起こし中…':recognition?'■ 話し終わった':'🎙 話す'+(tts?'（割り込み）':ready?'':'・認識テスト');
  $('stop').disabled=!controller&&!tts&&!recognition&&!preparing&&!live;
  $('live').disabled=!audio||(!live&&(!ready||busy||preparing||!!recognition||!voiceSupported()));
@@ -188,7 +188,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.5',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.6',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -285,7 +285,7 @@ $('cached').onclick=()=>load('cached');$('download').onclick=()=>load('download'
 $('remove').onclick=async()=>{if(!confirm('選択したモデルのブラウザ保存データを削除しますか？'))return;busy=true;controls();try{const list=await lookup();if(current===selected())await dispose();const m=list.find(x=>x.url===selectedModel().url);if(m)await m.remove();await lookup();setStatus('選択モデルのキャッシュを削除しました。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('unload').onclick=async()=>{busy=true;controls();try{await dispose();setStatus('AIを停止しました。保存済みモデルは削除していません。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('form').onsubmit=e=>{e.preventDefault();const t=$('message').value;if(t.trim()){ $('message').value='';send(t);}};$('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit();}};
-$('start').onclick=()=>sourceManager.mode()==='free'?send(`Let's talk about ${$('topic').value.toLowerCase()}.`,'start'):send('Let’s talk about the material. Ask me an easy question.','start');$('help').onclick=()=>send(lastAnswer?'直前の英語をやさしい日本語で説明して、短い英語例文を示して。':'英会話を始めるための簡単な英語を日本語で教えて。','help');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
+$('start').onclick=()=>sourceManager.mode()==='free'?send(`Let's talk about ${$('topic').value.toLowerCase()}.`,'start'):send('Let’s talk about the material. Ask me an easy question.','start');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
 $('rate').oninput=updateRate;
 for(const id of ['profile','threads','backend'])$(id).onchange=updateProfile;
 $('releaseSpeech').onclick=()=>{if(busy||preparing||recognition||tts||live)return;closeASR();$('asrStatus').textContent='Whisperのメモリを解放しました。キャッシュは保持します。';controls();};
@@ -296,14 +296,14 @@ updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();ca
 
 // Fixed synthetic turns: real app adapter, no learner transcript or personal data. One click.
 let longReport=null;
-function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.5-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.6-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('diagLongSave').onclick=saveLongReport;
 async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||tts||live)return;
  const longInputs=['My first concert was in Osaka.','I went to Lisbon last spring.','I dislike coffee.','I like miso ramen.','I put eggs on ramen.','I eat ramen at home.','I like science fiction movies.','I watched a movie yesterday.','I like music.','I enjoy reading books.','I collect stamps.','I like hiking.','I am learning to play the violin.','I bought the violin second-hand.','The instrument belonged to a retired teacher.','I like old cameras.','New cameras are not always better.','Limitations make photography interesting.','Learning English takes effort.','The process matters as much as the result.','I disagree. Convenience matters to me.','I like quiet places.','I enjoy drawing.','I play games at home.','Where was my first concert?','Where did I travel last spring?','Do I like coffee?','Who owned my violin before me?','What did I say about ramen?','I enjoy reading books.'];
  const themeInputs=['hi','I rake miso ramen','its deep broth. it has great impression','I like its rich taste.','The noodles are soft.','I put eggs on it.','At home.','I like garlic.','Because it is warm.','It reminds me of winter.','I like the smell.',"Let's talk about cameras."];
  const tasks=kind==='theme'?['A1','A2','B1','B2','C1'].flatMap(level=>themeInputs.map((input,j)=>({input,level,topic:'Food',reset:j===0,expected:j===0?'food':j===11?'camera':'ramen',expectedTurns:j===0?0:j===11?1:j}))):longInputs.map((input,i)=>({input,level:i<6?'A1':i<12?'A2':i<15?'B1':i<18?'B2':i<24?'C1':'B1',topic:'Free talk'}));
- longReport={version:'0.3.5',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
- const checkpoint=()=>{try{localStorage.setItem('alex-v035-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
+ longReport={version:'0.3.6',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ const checkpoint=()=>{try{localStorage.setItem('alex-v036-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
  try{if(!ready){$('diagLongStatus').textContent='保存済みモデルを起動中…';await load('cached');if(!ready)throw Error($('status').textContent);}
  busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};
  try{wake=await navigator.wakeLock?.request?.('screen');}catch{}let state=newState(),prior=[],last='';
@@ -315,7 +315,7 @@ async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||t
 }
 $('diagLongAuto').onclick=()=>runAutoDiagnostic('long');
 $('diagThemeAuto').onclick=()=>runAutoDiagnostic('theme');
-try{const stored=localStorage.getItem('alex-v035-synthetic-long-report');if(stored){longReport=JSON.parse(stored);$('diagLongSave').disabled=false;$('diagLongStatus').textContent='前回の固定データ実測結果を再保存できます。';}}catch{}
+try{const stored=localStorage.getItem('alex-v036-synthetic-long-report');if(stored){longReport=JSON.parse(stored);$('diagLongSave').disabled=false;$('diagLongStatus').textContent='前回の固定データ実測結果を再保存できます。';}}catch{}
 
 initDiagnostics({isBusy:()=>busy||preparing||!!recognition||tts||live,
  async modelTest(){if(!ready)throw Error('AIを先に起動してください。モデルの追加取得はしません。');busy=true;controller=new AbortController();controls();const t=performance.now();try{const q='When does the library open?',sources=[{id:'diagnostic',title:'Library test',chunks:makeChunks([{text:'The library opens at eight.',location:'本文'}])}],hits=retrieve(sources,q);if(!hits.length)throw Error('RAG検索結果なし');const opts=chatOptions(current,'You answer in English using only the supplied reference. Give a short answer.',[],`Reference: ${evidencePrompt(hits)}\nQuestion: ${q}`);const res=await engine.createChatCompletion({...opts,max_tokens:40,temperature:0.1,stream:false,abortSignal:controller.signal});const answer=visibleAnswer(res.choices?.[0]?.message?.content,current);if(!answer)throw Error('応答本文なし');const matched=/\beight\b|\b8(?::00)?\b/i.test(answer);return {name:'実AI・RAG '+models[current].label+' / '+(activeConfig?.profile.label||'設定不明'),state:matched?'PASS':'REVIEW',detail:answer,seconds:((performance.now()-t)/1000).toFixed(2)};}finally{busy=false;controller=null;controls();}},

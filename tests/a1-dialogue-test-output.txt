@@ -1,0 +1,8 @@
+PASS A1 opening asks one WH-question
+PASS A1 ramen conversation keeps one theme for 12 exchanges and asks a related WH-question
+PASS A1 uses varied natural fillers without consecutive repetition
+PASS A1 short yes reply is repaired with an example and a WH-question, without another model call
+PASS A1 negative preference asks what the learner likes instead
+PASS A1 opening retry does not append two questions
+PASS student UI no longer invites Japanese input or displays Japanese-help button
+7 passed, 0 failed

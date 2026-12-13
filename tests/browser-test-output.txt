@@ -1,3 +1,4 @@
+PASS student UI does not advertise Japanese input or Japanese-help button
 PASS four model template routes, meaning-preserving translation (mock LLM)
 PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS
 PASS A2 question streak and dynamic prompt

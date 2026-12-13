@@ -46,7 +46,7 @@ export const comparisonCases=[
  {id:'5 質問連続制限',user:'Yes, I do.',prior:[{role:'user',content:'I like ramen.'},{role:'assistant',content:'Do you like miso ramen?'},{role:'user',content:'Yes.'},{role:'assistant',content:'Do you like spicy ramen?'}],check:'質問なし。受容と自己開示・話題展開。'},
  {id:'6 資料質問',user:'When does the library open?',rag:'grounded',reference:'The library opens at eight.',check:'eight / 8。資料外の事実を作らない。'},
  {id:'7 教材の雑談',user:'I like swimming.',rag:'lesson',reference:'The Maldives has many islands. Visitors can swim in the sea.',check:'受容・意見・発展。資料外の事実を作らない。'},
- {id:'8 日本語支援ボタン',user:'直前の英語をやさしい日本語で説明して。',mode:'help',prior:[{role:'user',content:'I like swimming.'},{role:'assistant',content:'I often swim in the sea.'}],check:'直前の英文の意味、短い英文例、最後は英語。'}
+ {id:'8 意味確認（任意入力）',user:'直前の英語をやさしい日本語で説明して。',mode:'help',prior:[{role:'user',content:'I like swimming.'},{role:'assistant',content:'I often swim in the sea.'}],check:'直前の英文の意味、短い英文例、最後は英語。'}
 ];
 
 // Keep complete recent pairs; the byte budget is conservative, not an exact tokenizer count.

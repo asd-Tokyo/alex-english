@@ -1,9 +1,9 @@
-import {newTheme,selectedTheme,decideTheme,isTopicRequest,topicIssues,contentTerms,MIN_TOPIC_TURNS} from './topic-continuity.js?v=0.3.5';
-import {conversationFacts,recallSpec,directRecall,guardReply,observeActs,alexRecall} from './semantic-guard.js?v=0.3.5';
+import {newTheme,selectedTheme,decideTheme,isTopicRequest,topicIssues,contentTerms,MIN_TOPIC_TURNS} from './topic-continuity.js?v=0.3.6';
+import {conversationFacts,recallSpec,directRecall,guardReply,observeActs,alexRecall} from './semantic-guard.js?v=0.3.6';
 // CEFR-dependent dialogue controller. Explicit frames, bounded model calls, conservative guards.
-import {hasJapanese,englishWords,endsInEnglish,questionCount,questionStreak} from './conversation.js?v=0.3.5';
-import {prepareAdvanced,auditAdvanced,finishAdvanced,rememberAdvancedSide} from './advanced-dialogue.js?v=0.3.5';
-import {newMemory,copyMemory,normalizeMemoryInput,changeMemoryScope,observeMemory,knownBranch,focusFromMemory,recallRequest,recallText,applyRecallCorrection,finishMemory,memoryPacket,retrieveOlderEvidence,explicitShift} from './conversation-memory.js?v=0.3.5';
+import {hasJapanese,englishWords,endsInEnglish,questionCount,questionStreak} from './conversation.js?v=0.3.6';
+import {prepareAdvanced,auditAdvanced,finishAdvanced,rememberAdvancedSide} from './advanced-dialogue.js?v=0.3.6';
+import {newMemory,copyMemory,normalizeMemoryInput,changeMemoryScope,observeMemory,knownBranch,focusFromMemory,recallRequest,recallText,applyRecallCorrection,finishMemory,memoryPacket,retrieveOlderEvidence,explicitShift} from './conversation-memory.js?v=0.3.6';
 const topics={
  Food:{intro:"I love ramen.",facts:['I like ramen.','I love ramen.','I like miso ramen.','I like sushi.','I like cooking.','I like eggs on ramen.','I like butter on ramen.'],match:/\b(?:food|ramen|sushi|pizza|rice|noodles?|miso|shio|curry|eat|ate|meal|seven[ -]?eleven|7[ -]?eleven)\b|ラーメン|食べ物|寿司/i,questions:['What food do you like?','Do you like ramen?','Do you like miso ramen?','Do you eat it at home?','What food do you eat at home?','Can you cook?','What food do you want to try?']},
  Movies:{intro:'I love movies.',facts:['I like movies.','I love movies.','I like science fiction.'],match:/\b(?:movies?|films?|cinema|anime|watched a movie)\b|映画|アニメ/i,questions:['What movies do you like?','Do you like action movies?','Do you watch movies at home?','What movie did you see?','Who is your favorite actor?']},
@@ -130,6 +130,83 @@ function selectBranch(s,input,opening=false){if(!opening&&emotion(input))return 
  let b=eligible[0];if(!b&&!opening&&s.theme?.label){const details=[['theme-example','What is a good example?'],['theme-reason','What makes that special?'],['theme-detail','What is another detail?'],['theme-memory','What do you remember about it?'],['theme-change','What has changed about it?'],['theme-more','What else can you tell me about it?']];const q=details.find(x=>!s.usedBranches.includes(x[0])&&!s.asked.includes(x[1]));if(q)b=[q[0],q[1],'','I would like to hear more about that.',''];}if(!b)return {id:'',question:'',a1:'',bridge:'',anchors:[]};return {id:b[0],question:b[1],a1:b[2],bridge:b[3],anchors:b[4].split(' ')};
 }
 function selectQuestion(s,input,opening=false){return selectBranch(s,input,opening).question;}
+const A1_FALLBACK_QUESTIONS=['What do you like most about it?','What is your favorite part?','When do you enjoy it?','Who do you do it with?','Where do you enjoy it?','How did you start?','What do you want to try next?'];
+function pickA1Question(s,candidates){
+ const list=[...new Set(candidates.filter(q=>isOpenQuestion(q)))];
+ return list.find(q=>q!==s.lastQuestion&&!s.asked.includes(q))||list.find(q=>q!==s.lastQuestion)||list[0]||'What do you like most about it?';
+}
+function a1ClarificationQuestion(s){
+ const last=norm(s.lastQuestion);let candidates=[];
+ if(/\bwhat food do you like\b/.test(last))candidates=['Which food do you like best?','What food do you like most?'];
+ else if(/\b(?:kind|type|which)\b/.test(last))candidates=['Which one do you like?','What kind do you like best?','Which one is your favorite?'];
+ else if(/\bwhere\b/.test(last))candidates=['Where do you like to eat it?','Who do you eat it with?','What do you do there?'];
+ else if(/\bwhen\b/.test(last))candidates=['When do you like it most?','What do you like to do then?','Which day do you enjoy it?'];
+ else if(/\bwho\b/.test(last))candidates=['What do you do together?','Where do you go together?','What do you enjoy together?'];
+ else if(/\bhow\b/.test(last))candidates=['What do you do first?','What do you use?','Who helps you?'];
+ else if(/\b(?:what do you like about|what makes)\b/.test(last))candidates=['What is your favorite part?','What do you like most?','Which part do you like best?'];
+ return pickA1Question(s,[...candidates,...A1_FALLBACK_QUESTIONS]);
+}
+function a1Question(s,input,branch,opening=false){
+ if(opening)return pickA1Question(s,[branch?.question,...(s.topic==='Food'?['What food do you like?']:s.topic==='Movies'?['What movies do you like?']:s.topic==='Music'?['What music do you like?']:s.topic==='Games'?['What games do you like?']:['What do you do for fun?'])]);
+ const t=norm(input),label=norm(s.theme?.label||''),focus=s.focus||'';let candidates=[];
+ if(emotion(input))return 'What happened?';
+ if(shortReply(input))return a1ClarificationQuestion(s);
+ if((s.topic==='Food'||s.theme?.domain==='food')&&/\b(?:don't like|do not like|hate|dislike)\b/.test(t))return pickA1Question(s,['What food do you like?','What food do you enjoy?']);
+ const ramen=focus==='ramen'||label==='ramen'||/\b(?:ramen|miso|shio|shoyu|tonkotsu)\b/.test(t)||/\bramen\b/i.test(s.theme?.origin||'');
+ const sushi=focus==='sushi'||label==='sushi'||/\bsushi\b/.test(t);
+ const pizza=focus==='pizza'||label==='pizza'||/\bpizza\b/.test(t);
+ if((s.topic==='Food'||s.theme?.domain==='food')&&ramen){
+  if(/^ramen[.!?]*$/.test(t)||/^i (?:like|love|enjoy|prefer) ramen[.!?]*$/.test(t)){if(knownBranch(s.memory,'ramen-type',s.topic))candidates.push('What do you like about ramen?','What do you put on ramen?');else candidates.push('What kind of ramen do you like?','What do you like about ramen?');}
+  if(/^soup[.!?]*$/.test(t))candidates.push('What do you put on ramen?','What do you like about the soup?');
+  if(/\b(?:broth|soup|deep|rich|taste|flavou?r|impression)\b/.test(t))candidates.push('What do you like about the soup?','What does the soup taste like?','What is your favorite part of the soup?');
+  if(/\bsmell\b/.test(t))candidates.push('What do you like about the smell?','What does the smell make you think of?');
+  if(/\b(?:color|colour)\b/.test(t))candidates.push('What do you like about its color?','What color do you like best?');
+  if(/\b(?:my mother|my father|my wife|my husband|my family)\b/.test(t))candidates.push('What does your family put in it?','When does your mother make it?');
+  if(/\bspicy\b/.test(t))candidates.push('What do you like about spicy ramen?','What do you put in it?');
+  if(/\b(?:garlic|egg|eggs|corn|butter|topping)\b/.test(t)){if(/^eggs?[.!?]*$/.test(t))candidates.push('Where do you eat ramen with eggs?','What else do you put on it?');else candidates.push('What else do you put on it?','Which topping do you like best?');}
+  if(/\b(?:home|shop|store|restaurant|seven[ -]?eleven|7[ -]?eleven)\b/.test(t))candidates.push('Who do you eat it with?','When do you eat it at home?','Where do you get it?');
+  if(/\b(?:winter|summer|cold|hot|warm|weather)\b/.test(t))candidates.push('When do you like to eat it?','What do you like on cold days?');
+  if(/\b(?:miso|shio|shoyu|tonkotsu)\b/.test(t))candidates.push('What do you like about miso ramen?','What do you put in it?');
+  if(/\b(?:make|makes|made|cook|cooking)\b/.test(t))candidates.push('How do you make it?','What do you put in it?');
+  if(/\bnoodles?\b/.test(t))candidates.push('What do you like about the noodles?','How do you like the noodles?');
+  if(/\b(?:eat|ate|have|had)\b/.test(t))candidates.push('Where do you eat ramen?','Who do you eat it with?');
+  if(!candidates.length)candidates.push('What do you like about ramen?','Where do you eat ramen?','What kind of ramen do you like?');
+ }else if((s.topic==='Food'&&sushi)||sushi){
+  if(/\b(?:taste|flavou?r|smell)\b/.test(t))candidates.push('What do you like about the taste?','What kind of sushi do you like?');
+  if(/\b(?:fish|tuna|salmon)\b/.test(t))candidates.push('What fish do you like best?','Where do you eat sushi?');
+  if(/\b(?:home|shop|restaurant|friends)\b/.test(t))candidates.push('Who do you eat sushi with?','When do you eat it?');
+  if(!candidates.length)candidates.push('What kind of sushi do you like?','What do you like about sushi?');
+ }else if((s.topic==='Food'&&pizza)||pizza){
+  if(/\b(?:cheese|bread|taste|smell|topping)\b/.test(t))candidates.push('What do you like about the taste?','What do you put on your pizza?');
+  if(/\b(?:home|restaurant|shop)\b/.test(t))candidates.push('Who do you eat pizza with?','When do you make pizza?');
+  if(!candidates.length)candidates.push('What do you like about pizza?','What do you put on it?');
+ }else if(s.topic==='Movies'||/\b(?:movie|movies|film|films|cinema|anime)\b/.test(t)){
+  if(/\b(?:watched|saw)\b/.test(t))candidates.push(branch?.question==='What movie did you see?'?branch.question:'What movie did you see?','What did you like about it?');
+  if(/\b(?:action|science fiction|sci-fi|character|story)\b/.test(t))candidates.push('What do you like about the story?','Who is your favorite character?');
+  if(!candidates.length)candidates.push('What kind of movies do you like?','What do you like about movies?');
+ }else if(s.topic==='Music'||/\b(?:music|song|songs|karaoke|j-pop|k-pop|singer|band)\b/.test(t)){
+  if(/\b(?:karaoke|sang|sing)\b/.test(t))candidates.push('What song did you sing?','Who did you sing with?');
+  if(/\b(?:j-pop|k-pop|song|music|band|singer)\b/.test(t))candidates.push('What do you like about that music?','Who is your favorite singer?','What song do you like best?');
+  if(!candidates.length)candidates.push('What kind of music do you like?','What song do you like?');
+ }else if(s.topic==='Games'||/\b(?:game|games|gaming|minecraft|chess|pokemon)\b/.test(t)){
+  if(/\bfriends?\b/.test(t))candidates.push('What game do you play together?','What do you do together?');
+  if(/\b(?:game|games|play|minecraft|chess|pokemon)\b/.test(t))candidates.push('What do you like about that game?','What do you do in the game?');
+  if(!candidates.length)candidates.push('What games do you like?','Who do you play with?');
+ }else if(s.topic==='School life'||/\b(?:school|english|math|science|history|subject|class|homework)\b/.test(t)){
+  if(/\b(?:english|math|science|history|subject|class)\b/.test(t))candidates.push('What do you like about that subject?','What do you study in class?');
+  else candidates.push('What subject do you like?','What do you do after school?');
+ }else{
+  if(/\b(?:camera|photograph|photography|picture|pictures|photo|photos)\b/.test(t))candidates.push('What do you take pictures of?','Where do you take pictures?');
+  if(/\b(?:astronomy|planet|planets|star|stars|telescope)\b/.test(t))candidates.push('What do you like about the stars?','Which planet do you like best?');
+  if(/\b(?:collect|minerals|rocks)\b/.test(t))candidates.push('What do you like to collect?','Which one do you like best?');
+  const liked=t.match(/\bi (?:like|love|enjoy|prefer)\s+(?:the\s+)?([^,.!?]+)/i);
+  if(liked){const phrase=liked[1].replace(/\b(?:a lot|very much|the most)\b.*$/i,'').trim().split(/\s+/).slice(0,4).join(' ');if(phrase&&!/^(?:it|them|that|this|something|things)$/i.test(phrase))candidates.push(`What do you like about ${phrase}?`);}
+  const collect=t.match(/\bi collect\s+([^,.!?]+)/i);if(collect)candidates.unshift('What kind of '+collect[1].trim().split(/\s+/).slice(0,2).join(' ')+' do you collect?');
+  if(!candidates.length&&branch?.question)candidates.push(branch.question);
+ }
+ if(branch?.question)candidates.push(branch.question);
+ return pickA1Question(s,[...candidates,...A1_FALLBACK_QUESTIONS]);
+}
 const HARD=/\b(?:delightful|savory|satisfying|texture|typically|appeal|cuisine|culinary|approximately|particularly|furthermore|moreover|enhance|establishment|delicacy|ingredients|internationally|fascinating|complexity|utilize|assistance|certainly|restaurant chain|renowned)\b/i;
 const ASSIST=/\b(?:how (?:can|may) i (?:assist|help) you|as an ai|as a language model|i am an ai|have a great meal|enjoy your meal|seven eleven is a (?:popular )?(?:japanese )?restaurant|7-eleven is a (?:popular )?(?:japanese )?restaurant)\b/i;
 // Local curated elementary vocabulary. It is deliberately a heuristic, NOT a CEFR word list.
@@ -139,7 +216,18 @@ function unknownWords(text,extra=new Set()){return [...new Set(words(text).filte
 const split=s=>String(s).trim().split(/\n+|(?<=[.!?。！？])\s+/u).filter(Boolean);
 const finalPunctuation=s=>/[.!?。！？]["”'」』)]*$/.test(s.trim());
 function ack(input,state){if(!/\b(?:not|don't|hate|dislike|no)\b/i.test(input)&&state?.topic==='Food'&&/\bspicy\b/i.test(input)&&state.lastAck!=='Spicy ramen!')return 'Spicy ramen!';const options=/\b(?:sad|sick|hurt|lost|scared|afraid)\b|悲し|つら/i.test(input)?"I'm sorry to hear that.":/\b(?:hate|dislike|bad|tired|sorry|don't like|do not like)\b|嫌い|疲れ/i.test(input)?'I see.':/\b(?:love|like|enjoy|good|great|fun)\b/i.test(input)?['Nice!','Great!','That sounds good!']:shortReply(input)?['OK.','I see.','Thanks.']:['I see.','OK.','All right.'];if(typeof options==='string')return options;return options.find(x=>x!==state?.lastAck)||options[0];}
-function directOpening(s,level){const t=topics[s.topic],q=selectQuestion(s,'',true);return [s.turn?'Sure!':"Hi! I'm Alex.",s.turn?`Let's talk about ${s.topic==='Free talk'?'something fun':s.topic.toLowerCase()}.`:t.intro,q].filter(Boolean).join(' ');}
+function ackA1(input,state){
+ const t=norm(input);let options;
+ if(/\b(?:sad|sick|hurt|lost|scared|afraid)\b|悲し|つら/i.test(t))return "Oh, I'm sorry.";
+ if(shortReply(t))options=['Oh, okay.','Hmm, I see.','Ah, right.','Uh, okay.'];
+ else if(/\b(?:not|don't|hate|dislike|bad|tired|sorry|do not like)\b/.test(t))options=['Oh, I see.','Hmm, okay.','Ah, right.'];
+ else if(/\b(?:like|love|enjoy|good|great|fun|nice|favorite|favourite|miso|ramen|sushi|pizza|spicy)\b/.test(t))options=['Wow!','Oh, nice!','That sounds cool!','Hmm, nice!','Ah, great!','Uh, cool!'];
+ else options=['Oh, I see.','Hmm, okay.','Ah, right.','Uh, I see.','Oh, cool!'];
+ const start=(state?.turn||0)%options.length;
+ for(let i=0;i<options.length;i++){const candidate=options[(start+i)%options.length];if(candidate!==state?.lastAck)return candidate;}
+ return options[start];
+}
+function directOpening(s,level,question=selectQuestion(s,'',true)){const t=topics[s.topic];return [s.turn?(level==='A1'?'Hi again!':'Sure!'):"Hi! I'm Alex.",s.turn?(level==='A1'?'':`Let's talk about ${s.topic==='Free talk'?'something fun':s.topic.toLowerCase()}.`):t.intro,question].filter(Boolean).join(' ');}
 function planTurnCore(state,{input='',level='A1',topic='Food',mode='normal',rag='',last='',prior=[]}={}){
  const s={...newState(),...state,asked:[...state.asked],usedFacts:[...(state.usedFacts||[])],usedBranches:[...(state.usedBranches||[])],memory:copyMemory(state.memory),theme:{...(state.theme||newTheme())}};level=LEVELS[level]?level:'A1';topic=topics[topic]?topic:'Free talk';
  if(s.selected!==topic||s.mode!==rag){s.advanced=null;s.selected=topic;s.topic=topic;s.theme=selectedTheme(topic);s.asked=[];s.usedBranches=[];s.focus='';s.shortReplies=0;s.lastQuestion='';s.streak=0;s.memory.pending=null;changeMemoryScope(s.memory,topic);}s.mode=rag;if(s.lastLevel!==level){s.short=false;s.lastLevel=level;s.streak=0;s.advanced=null;} if(rag)s.advanced=null;
@@ -156,13 +244,13 @@ function planTurnCore(state,{input='',level='A1',topic='Food',mode='normal',rag=
   if(decision.changed&&!(state.theme?.provisional&&s.topic===s.theme.topic&&decision.reason==='learner-first')){s.topic=s.theme.topic;s.asked=[];s.usedBranches=[];s.focus='';s.shortReplies=0;s.lastQuestion='';s.streak=0;s.advanced=null;s.memory.pending=null;}
   frame.topic=s.topic;frame.theme=s.theme;changeMemoryScope(s.memory,s.topic,s.focus);if(decision.reason==='learner-request'){frame.direct='Sure! What would you like to talk about?';frame.question='What would you like to talk about?';return frame;}
  }
- if(!rag&&intent.id==='opening'&&s.turn&&s.theme?.label&&!s.theme.provisional){frame.direct='Hi again! Tell me more about that.';return frame;}
+ if(!rag&&intent.id==='opening'&&s.turn&&s.theme?.label&&!s.theme.provisional){frame.question=level==='A1'?'What else can you tell me about it?':'';frame.direct=level==='A1'?"Hi again! What else can you tell me about it?":'Hi again! Tell me more about that.';return frame;}
  // Upper-level free conversation: JS owns the rolling discourse plan; model supplies a short contribution.
  if(!rag&&['B2','C1'].includes(level)&&(['chat','opening'].includes(intent.id)||intent.id==='answer'&&/^(?:can we|could we|would you like to) (?:talk about|discuss)\b/i.test(input))&&!emotion(input)){
   const x=prepareAdvanced(s,frame);const scope=s.topic;frame.memoryTopic=scope;changeMemoryScope(s.memory,scope);observeMemory(s.memory,input,intent.id,scope);frame.advanced=x;frame.instruction=x.instruction;frame.tokens=level==='B2'?160:192;frame.question=x.question;frame.noQuestion=!x.question;frame.ack=x.ack;frame.limit=x.max;return frame;
  }
  // Reference mode owns factual content. Do not inject persona or topic facts into it.
- if(!rag&&intent.id==='opening'){changeMemoryScope(s.memory,s.topic,s.focus);if(s.turn&&s.theme?.label&&!s.theme.provisional){frame.direct='Hi again! Tell me more about that.';return frame;}frame.direct=directOpening(s,level);if(englishWords(frame.direct)>frame.limit)frame.direct=['Hi!',selectQuestion(s,'',true)].filter(Boolean).join(' ');frame.question=split(frame.direct).find(x=>x.endsWith('?'))||'';frame.branch=selectBranch(s,'',true);return frame;}
+ if(!rag&&intent.id==='opening'){changeMemoryScope(s.memory,s.topic,s.focus);if(s.turn&&s.theme?.label&&!s.theme.provisional){frame.question=level==='A1'?'What else can you tell me about it?':'';frame.direct=level==='A1'?"Hi again! What else can you tell me about it?":'Hi again! Tell me more about that.';return frame;}frame.branch=selectBranch(s,'',true);frame.question=level==='A1'?a1Question(s,'',frame.branch,true):frame.branch.question;frame.direct=directOpening(s,level,frame.question);if(englishWords(frame.direct)>frame.limit){frame.question=level==='A1'?a1Question(s,'',frame.branch,true):selectQuestion(s,'',true);frame.direct=['Hi!',frame.question].filter(Boolean).join(' ');}return frame;}
  if(!rag&&['chat','answer','correction','expression'].includes(intent.id)){
   frame.topic=s.topic;changeMemoryScope(s.memory,s.topic,s.focus);if(!frame.themeSide)observeMemory(s.memory,input,intent.id,s.topic);updateFocus(s,input);if(['ramen','sushi','pizza'].includes(s.theme.label))s.focus=s.theme.label;if(!s.focus)s.focus=focusFromMemory(s.memory,s.topic);s.memory.focus=s.focus;
  }
@@ -178,18 +266,18 @@ function planTurnCore(state,{input='',level='A1',topic='Food',mode='normal',rag=
   s.shortReplies=shortReply(input)?s.shortReplies+1:0;const branch=selectBranch(s,input);frame.branch=branch;frame.slot=true;frame.expansion=level!=='A1';
   // Two consecutive open questions are enough at A2/B1: offer a contribution and leave space.
   const pause=frame.expansion&&(s.streak>=2||(!state.turn&&questionStreak(prior)>=2));
-  frame.question=pause?'':branch.question;frame.noQuestion=pause;frame.ack=ack(input,s);if(level==='A1'&&/^(?:miso|shio|shoyu|tonkotsu) ramen[.!]?$/i.test(input)&&!s.lastAck?.toLowerCase().includes(input.toLowerCase()))frame.ack=input.charAt(0).toUpperCase()+input.slice(1).replace(/[.!]$/,'')+'!';
+  frame.question=pause?'':level==='A1'?a1Question(s,input,branch):branch.question;frame.noQuestion=pause;frame.ack=level==='A1'?ackA1(input,s):ack(input,s);if(level==='A1')frame.branch.question=frame.question;
   if(frame.expansion&&(s.topic==='Free talk'||branch.id?.startsWith('theme-'))&&branch.id&&!emotion(input)){const stop=new Set('like love enjoy really very think want need have with about from that this what when where which some more always often yesterday tomorrow today said went bought watched play playing go going good great nice hard difficult school maybe because there they them their could would should please hello sorry'.split(' '));const subject=[...new Set([...words(input).filter(w=>w.length>=4&&!stop.has(w)),...contentTerms(s.theme.origin||'')])].slice(0,4);if(subject.length){branch.dynamic=true;branch.anchors=subject;branch.bridge='I like hearing about new things.';}}
   if(emotion(input)){frame.direct=[frame.ack,frame.question||'I am here to listen.'].filter(Boolean).join(' ');return frame;}
   // An affirmative/negative answer to a wh-question does not supply the requested detail.
   // Give a concrete example, rather than claiming to know what the learner meant.
-  if(level==='A1'&&shortReply(input)&&isOpenQuestion(s.lastQuestion)&&s.shortReplies===1){const old=branches[s.topic]?.find(b=>b[1]===s.lastQuestion);if(old&&old[2]&&!knownBranch(s.memory,old[0],s.topic)){const choices={'food':'Ramen or sushi, for example.','ramen-type':'Miso or shio, for example.','ramen-topping':'Eggs or corn, for example.','ramen-place':'At home or at a shop.','ramen-side':'Rice, for example.','sushi-type':'Tuna, for example.','movie-kind':'Action movies, for example.','music-kind':'J-pop, for example.','game-kind':'Video games, for example.','school-subject':'English, for example.'};const example=choices[old[0]]||old[2];const text=[example,s.lastQuestion].join(' ');if(englishWords(text)<=frame.limit){frame.direct=text;frame.question=s.lastQuestion;frame.branch={id:old[0],question:s.lastQuestion};frame.repair=true;return frame;}}}
+  if(level==='A1'&&shortReply(input)&&isOpenQuestion(s.lastQuestion)&&s.shortReplies===1){const old=branches[s.topic]?.find(b=>b[1]===s.lastQuestion);if(old&&old[2]&&!knownBranch(s.memory,old[0],s.topic)){const choices={'food':'Ramen or sushi, for example.','ramen-type':'Miso or shio, for example.','ramen-taste':'The soup or the noodles, for example.','ramen-topping':'Eggs or corn, for example.','ramen-place':'At home or at a shop, for example.','ramen-side':'Rice or vegetables, for example.','sushi-type':'Tuna or salmon, for example.','movie-kind':'Action or science fiction, for example.','music-kind':'J-pop or K-pop, for example.','game-kind':'Video games or board games, for example.','school-subject':'English or math, for example.'};const example=choices[old[0]]||old[2];const question=a1ClarificationQuestion(s);const text=[frame.ack,example,question].join(' ');if(englishWords(text)<=frame.limit){frame.direct=text;frame.question=question;frame.branch={...old,question};frame.repair=true;return frame;}}}
   // If the branch bank is exhausted, invite the learner to introduce a new angle without repeating questions.
-  if(!branch.id){frame.slot=false;frame.expansion=false;frame.question='';frame.noQuestion=true;const prompts=['Tell me more about that.','I want to hear more.','What is another detail?','What makes that special?'];const follow=prompts[(s.theme.turns||0)%prompts.length];frame.direct=[frame.ack,pause&&follow.endsWith('?')?'Tell me more about that.':follow].join(' ');frame.question=frame.direct.endsWith('?')?follow:'';frame.noQuestion=!frame.question;return frame;}
+  if(!branch.id){frame.slot=false;frame.expansion=false;frame.question=level==='A1'?a1Question(s,input,branch):'';frame.noQuestion=!frame.question;const follow=level==='A1'?frame.question:'Tell me more about that.';frame.direct=[frame.ack,follow].filter(Boolean).join(' ');return frame;}
   frame.slotLimit=Math.min(frame.expansion?(level==='A2'?18:36):7,frame.limit-englishWords(frame.ack)-englishWords(frame.question));frame.tokens=frame.expansion?(level==='A2'?56:80):24;
   if(frame.slotLimit<3){frame.direct=[frame.ack,frame.question].filter(Boolean).join(' ');return frame;}
   if(frame.expansion){frame.instruction=`You are Alex, a fictional Canadian friend. Level ${level}. Topic ${s.topic}. React to the learner by offering a NEW concrete thought, not a question. ${branch.dynamic?'Use the learner’s actual subject. Add one related opinion or example; avoid invented facts.':'Use this idea: '+branch.bridge+' Keep its meaning.'} Use ${level==='A2'?'easy':'clear'} English, at most ${frame.slotLimit} words. ${level==='B1'?'You may give a short reason or example. ':''}No greeting, no generic praise, no invented personal details, no question, no role labels. Output only 1-2 complete statements.`;}
-  else frame.instruction=`Alex is a Canadian friend. ${t.facts.join(' ')} React to the learner with ONE easy related English statement, 3-${frame.slotLimit} words. A possible idea: ${branch.a1} No question. No explanation. Do not invent personal facts. Output only the sentence.`;
+  else frame.instruction=`You are Alex, a friendly Canadian conversation partner. Topic: ${s.topic}. The learner just said: ${input}. React directly to that detail with ONE easy related English statement (3-${frame.slotLimit} words). A possible idea: ${branch.a1}. Keep the same subject and do not introduce a new topic. Use very common A1 words. No question; JavaScript will add one simple WH-question. No explanation, no generic praise, no invented personal facts. Output only the sentence.`;
   if(input!==original)frame.instruction+=` Likely learner meaning: ${input}.`;
   if(pause)frame.instruction+=' No follow-up question.';return frame;
  }
@@ -223,6 +311,7 @@ export function audit(raw,plan){const text=String(raw||'').trim(),issues=[];if(!
   if(/\b(?:i|we|my|our)\b/i.test(text)&&!key(plan.branch.bridge).includes(key(text))&&/\b(?:live|lived|was born|went|visited|bought|work|worked|yesterday|last (?:week|year)|my (?:family|mother|father))\b/i.test(text))issues.push('persona');
  }
  if(plan.level==='A1'){
+  if(plan.slot&&(!plan.question||!isOpenQuestion(plan.question)))issues.push('a1-wh-question');
   if(!plan.support&&hasJapanese(text))issues.push('language');if(!plan.support&&split(text).some(x=>englishWords(x)>plan.sentence))issues.push('sentence');
   if(!plan.support&&HARD.test(text))issues.push('vocabulary');
   if(plan.slot){if(/\b(?:sad|sick|hurt|lost|hate|don't like|do not like|scared|afraid)\b/i.test(plan.input)&&/\b(?:too|sounds (?:fun|good|great|nice)|is (?:good|nice|fun|great))\b/i.test(text))issues.push('reception');if(key(plan.state.last).includes(key(text))&&text)issues.push('repeat');if(split(text).length!==1||englishWords(text)<3)issues.push('slot');if(unknownWords(text).length)issues.push('vocabulary');
@@ -246,10 +335,10 @@ function personaFallback(p){if(p.expansion){const parts=split(p.branch.bridge||'
  const t=topics[p.topic],input=norm(p.input);const branchIdea=p.branch?.a1||'';if((shortReply(input)||/\bspicy\b/.test(input))&&branchIdea&&englishWords(branchIdea)<=p.slotLimit&&!key(p.state.last).includes(key(branchIdea))&&!p.state.usedFacts.includes(branchIdea)&&!unknownWords(branchIdea).length)return branchIdea;const relevant=t.facts.filter(f=>englishWords(f)<=p.slotLimit&&!p.state.usedFacts.includes(f)&&!key(p.state.last).includes(key(f))&&(/\bramen\b|seven[ -]?eleven|7[ -]?eleven/i.test(input)?/ramen/.test(f):words(input).some(w=>w.length>3&&!['like','love','enjoy','really','very','with','have','want'].includes(w)&&words(f).includes(w))));return relevant[0]||'';}
 function fallback(p){if(p.slot)return [p.ack,p.expansion?p.branch?.bridge:'',p.question].filter(Boolean).join(' ');if(p.rag)return '資料から確かな答えを作れませんでした。\nLet’s check the text.';if(p.support)return 'うまく英語にできなかったよ。短い文でもう一度言ってみて。\nPlease try again.';return p.noQuestion?'Sorry, I am not sure.': 'Sorry, I am not sure. Can you say that again?';}
 function semanticCheck(p,text){if(p.rag||p.support||['repeat','slower','simpler','recall','semantic-recall'].includes(p.intent))return null;return guardReply(text,conversationFacts(p.state.memory.turns,p.original),{spec:recallSpec(p.input),strictLearner:true});}
-function semanticFinal(p,text,trace){const g=semanticCheck(p,text);trace.semantic=g?{route:g.route,conflicts:g.conflicts.map(x=>x.type),claims:g.claims.length}:null;trace.acts=observeActs(text);if(g?.route==='repair'){trace.fallback=true;trace.slotSource='semantic-repair';text=p.noQuestion?'Sorry, I may have misunderstood.':"Sorry, I may have misunderstood. Can you tell me again?";if(p.level==='A1'&&p.limit<12)text=p.noQuestion?'Sorry, I am not sure.':'Sorry! Can you say that again?';trace.acts=observeActs(text);p.branch=null;p.question='';}return text;}
+function semanticFinal(p,text,trace){const g=semanticCheck(p,text);trace.semantic=g?{route:g.route,conflicts:g.conflicts.map(x=>x.type),claims:g.claims.length}:null;trace.acts=observeActs(text);if(g?.route==='repair'){trace.fallback=true;trace.slotSource='semantic-repair';text=p.level==='A1'&&p.slot?(p.limit<12?'Sorry! What do you mean?':'Sorry, I may have misunderstood. What do you mean?'):p.noQuestion?'Sorry, I may have misunderstood.':"Sorry, I may have misunderstood. Can you tell me again?";trace.acts=observeActs(text);p.branch=null;p.question='';}return text;}
 function finish(plan,text){const s=plan.state;s.turn++;if(!plan.rag&&!plan.themeSide&&['chat','answer','correction','expression'].includes(plan.intent)&&s.theme.label)s.theme.turns++; s.last=text;if(plan.ack)s.lastAck=plan.ack;if(plan.branch?.id&&!plan.repair){s.usedBranches=[...new Set([...s.usedBranches,plan.branch.id])];s.lastBranch=plan.branch.id;}s.usedFacts=[...new Set([...s.usedFacts,...topics[s.topic].facts.filter(f=>key(text).includes(key(f)))])];if(plan.question&&text.includes(plan.question)){s.asked=[...new Set([...s.asked,plan.question])].slice(-48);s.lastQuestion=plan.question;}else if(questionCount(text)){s.lastQuestion=split(text).find(x=>x.endsWith('?'))||'';}else s.lastQuestion='';s.streak=questionCount(text)?s.streak+1:0;if(!plan.rag)finishMemory(s.memory,plan,text);return s;}
 // generate callback uses the currently loaded small LLM. No extra model. At most two sequential calls.
-export async function runTurn(state,args,generate,{signal}={}){const p=planTurn(state,args),trace={intent:p.intent,frame:p.advanced?`${p.level}: discourse / ${p.advanced.move}`:p.expansion?`${p.level}: reception + new angle + open question${p.noQuestion?' (pause)':''}`:p.slot?'A1: reception + optional LLM statement + JS question':p.direct?'JS direct':`${p.level}: ${p.intent}`,topic:p.topic,theme:{...p.state.theme,minTurns:MIN_TOPIC_TURNS,changed:!!p.themeChanged},level:p.level,limit:p.limit,question:p.question,questionType:p.question?(isOpenQuestion(p.question)?'open':'closed'):'none',branch:p.branch?.id||'',prompt:p.instruction,memory:{retained:p.state.memory.turns.length,scope:p.state.memory.scope,known:Object.keys(p.state.memory.facts).filter(k=>p.state.memory.facts[k].scope===p.state.memory.scope),packet:p.memoryContext||''},recallSource:p.recallSource??null,calls:0,attempts:[],fallback:false,slotSource:'none'};const abort=()=>{if(signal?.aborted)throw new DOMException('Stopped','AbortError');};abort();let text=p.direct;
+export async function runTurn(state,args,generate,{signal}={}){const p=planTurn(state,args),trace={intent:p.intent,frame:p.advanced?`${p.level}: discourse / ${p.advanced.move}`:p.expansion?`${p.level}: reception + new angle + open question${p.noQuestion?' (pause)':''}`:p.slot?'A1: reception + optional LLM statement + WH question':p.direct?'JS direct':`${p.level}: ${p.intent}`,topic:p.topic,theme:{...p.state.theme,minTurns:MIN_TOPIC_TURNS,changed:!!p.themeChanged},level:p.level,limit:p.limit,question:p.question,questionType:p.question?(isOpenQuestion(p.question)?'open':'closed'):'none',branch:p.branch?.id||'',prompt:p.instruction,memory:{retained:p.state.memory.turns.length,scope:p.state.memory.scope,known:Object.keys(p.state.memory.facts).filter(k=>p.state.memory.facts[k].scope===p.state.memory.scope),packet:p.memoryContext||''},recallSource:p.recallSource??null,calls:0,attempts:[],fallback:false,slotSource:'none'};const abort=()=>{if(signal?.aborted)throw new DOMException('Stopped','AbortError');};abort();let text=p.direct;
  if(p.advanced){const x=p.advanced;trace.discourse={move:x.move,phase:x.phase===null?null:x.phase+1,window:x.window,retained:x.a.turns.length,origin:x.a.origin,theme:x.a.theme,domain:x.a.domain,cycle:x.a.cycle};trace.branch=x.move;let raw='';try{raw=await generate(p,0);}catch(e){if(signal?.aborted||e.name==='AbortError')throw e;trace.error=String(e.message||e);}trace.calls++;abort();const issues=auditAdvanced(raw,x,englishWords,questionCount,endsInEnglish);if(semanticCheck(p,raw)?.route==='repair')issues.push('semantic-conflict');issues.push(...topicIssues(raw,p.state.theme,p.input,{advanced:true,idea:x.idea}));trace.attempts.push({raw,issues});const contribution=issues.length?x.idea:String(raw).trim();trace.fallback=!!issues.length;trace.slotSource=issues.length?'discourse-fallback':'model';text=[x.ack,contribution,x.question].filter(Boolean).join(' ');if(englishWords(text)>x.max){text=[x.ack,x.idea,x.question].filter(Boolean).join(' ');trace.fallback=true;trace.slotSource='discourse-fallback';}text=semanticFinal(p,text,trace);if(trace.slotSource!=='semantic-repair')p.state.advanced=finishAdvanced(x,text,p.input);else p.state.advanced=state.advanced;abort();const committed=finish(p,text);trace.theme={...committed.theme,minTurns:MIN_TOPIC_TURNS,changed:!!p.themeChanged};return {text,state:committed,trace};}
 
  if(text===null){let accepted='';const attempts=p.slot?1:2;for(let i=0;i<attempts;i++){abort();const raw=await generate({...p,instruction:p.instruction+(i?'\nTry again: give a shorter complete answer. Do not repeat the previous error.':'')},i);trace.calls++;abort();const issues=audit(raw,p);if(semanticCheck(p,raw)?.route==='repair')issues.push('semantic-conflict');trace.attempts.push({raw,issues});if(!issues.length){accepted=String(raw).trim();break;}}

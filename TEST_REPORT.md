@@ -1,4 +1,64 @@
-# ver. 0.3.5 テーマ継続の実装・検証報告
+# ver. 0.3.6 実装・検証報告 — A1のWH質問と自然な相づち
+
+## 検証結果
+
+| テスト群 | 合格 |
+|---|---:|
+| 会話処理・ルーティング | 24/24 |
+| CEFR別対話フレーム | 119/119 |
+| B2/C1談話制御 | 37/37 |
+| 会話記憶 | 36/36 |
+| 意味整合性・話者監査 | 68/68 |
+| 端末性能・生成設定 | 22/22 |
+| 実ログ再評価 | 34/34 |
+| テーマ継続 | 88/88 |
+| A1専用新規試験 | 7/7 |
+| **Node.js合計** | **435/435** |
+
+Chromium統合試験は **23/23 PASS**。ページエラーなし。画面幅390 / 768 / 1366px、タイムスタンプ、音声停止、モデルロード設定、RAG、コピー、長期会話30発話診断、全CEFRテーマ診断60発話、既存のA1→B1切替を確認した。
+
+## A1で確認したこと
+
+- A1の開始時と通常自由会話の応答に、WH疑問文が一つだけ含まれる。
+- 質問は直前の発話・話題焦点・直前の質問・既出質問を参照して選び、通常会話ではYes/No疑問文を使わない。
+- 味噌ラーメンの会話を12往復続け、途中で「deep broth」「rich taste」「noodles」「eggs」「at home」「garlic」「winter」「smell」「color」などに言及しても、テーマを保持した。
+- `Wow!`、`Oh, nice!`、`Hmm, nice!`、`Uh, cool!` 等が状況に応じて変化し、同じ相づちが連続しない。
+- WH質問に対する `Yes.` には例を示してWH形式で聞き直し、通常のモデル追加呼び出しを行わない経路を確認。
+- 否定的な好み（例：`I don't like ramen.`）には同意を捏造せず、`What food do you like?` と尋ねる。
+- 入力欄の文言は「英語で入力」、例文は `I like ramen.`。日本語入力を促す案内と「日本語で助けて」ボタンは存在しない。
+
+## 実装上の変更
+
+1. `dialogue-engine.js` にA1専用の質問選択・質問履歴・短い返答への修復・フィラー選択を追加。質問候補は話題と直前の発話に応じて選び、既出質問を避ける。
+2. A1のLLMプロンプトは短い内容文だけを生成するよう明示し、質問はJavaScriptが必ず付ける。生成候補に質問が含まれる場合は従来の監査で棄却する。
+3. `conversation-memory.js` にA1で使用する質問表現の対応を追加し、WH質問の言い換え後も、ramen type / taste / topping / placeなどの既存記憶スロットが働くようにした。
+4. `index.html` から日本語入力を促す案内・ボタンを削除。`app.js` / `style.css` / `conversation.js` / `diagnostics.js` / `legal.html` のUI・診断・版表示・キャッシュ識別を0.3.6に更新。
+5. A2〜C1のフレームとB2/C1の談話設計は維持。既存の回帰テストを緩和せず通過。
+
+## 実行したテスト
+
+Node.js 22で次を実行。
+
+```bash
+node --experimental-default-type=module tests/conversation.test.mjs
+node --experimental-default-type=module tests/dialogue.test.mjs
+node --experimental-default-type=module tests/advanced.test.mjs
+node --experimental-default-type=module tests/memory.test.mjs
+node --experimental-default-type=module tests/consistency.test.mjs
+node --experimental-default-type=module tests/performance.test.mjs
+node --experimental-default-type=module tests/replay.test.mjs
+node --experimental-default-type=module tests/topic.test.mjs
+node --experimental-default-type=module tests/a1-dialogue.test.mjs
+python tests/browser_test.py
+```
+
+## 限界
+
+Chromiumの画面・アプリ統合は実行したが、ブラウザ試験のLLM応答、TTS、ASRの一部はモック。**実GGUFを用いた新規生成品質、実機での速度・メモリ使用量は今回再測定していない。** WH質問はルールベースの選択であり、意味理解を完全に代替するものではない。生徒端末でQwen2.5 0.5B / 1.5B等をロードし、A1の実音声会話を試す必要がある。
+
+---
+
+## 前バージョン：ver. 0.3.5 テーマ継続の実装・検証報告
 
 ## 実行結果
 | テスト | 合格 |
