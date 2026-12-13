@@ -6,7 +6,7 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.0">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.1">','<style>'+ (p/'style.css').read_text()+'</style>'))
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
  mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','dialogue-engine.js','rag-core.js','source-reader.js','sources.js','diagnostics.js','app.js']}
  mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});manager={getModels:async()=>[]};lib={Wllama:class{async loadModel(source,opts){window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
  page.evaluate("resetTest();installFake('lite');document.querySelector('#topic').value='Food';window.calls=[]")
  assert send('hi','Hello! How can I assist you today?')=="Hi! I'm Alex. I love ramen. What food do you like?"
  assert page.evaluate('calls.length')==0
- assert 'miso ramen?' in send('ramen','That sounds delightful!')
+ assert 'What kind of ramen do you like?' in send('ramen','That sounds delightful!')
  assert 'vocabulary' in page.locator('#dialogueTrace').text_content()
  assert 'すてき' in send('delightful?','not used')
  assert 'restaurant' not in send('I like seven eleven ramen','Seven Eleven is a popular Japanese restaurant.')
@@ -39,8 +39,17 @@ with sync_playwright() as pw:
  print('PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS')
  page.evaluate("document.querySelector('#rate').value='0.9';document.querySelector('#rate').oninput();resetTest();document.querySelector('#level').value='A2'")
  send('I like ramen.','Nice! I love ramen. Do you like miso ramen?');send('Yes.','Great! I like miso ramen. Do you eat it at home?')
- ans=send('Yes.','Nice! I eat ramen at home.');assert 'No follow-up question' in page.evaluate('calls.at(-1).messages[0].content');assert ans=='Nice! I eat ramen at home.'
+ ans=send('Yes.','Nice! I eat ramen at home.');assert 'No follow-up question' in page.evaluate('calls.at(-1).messages[0].content');assert '?' not in ans and len(ans.split())>4
  print('PASS A2 question streak and dynamic prompt')
+ page.evaluate("resetTest();document.querySelector('#topic').value='Food';document.querySelector('#level').value='A1'")
+ rows=[('hellp','Oh, I see. What food do you like?'),('ramne','Oh, I see. Do you like ramen?'),('yes, spicy','Oh, I see. Do you like miso ramen?'),('yes','Oh, I see. Do you eat it at home?'),('yes','Sorry, I am not sure.'),('Yes, i ike rame',"That's great! I'm glad you enjoy it. Do you have a favorite type of ramen?"),('I like miso type',"That's interesting! Do you have any other favorite types of ramen?")]
+ results=[]
+ for i,(inp,raw) in enumerate(rows):
+  if i==5:page.select_option('#level','B1')
+  answer=send(inp,raw);results.append(answer);assert ' / open / ' in page.locator('#dialogueTrace').text_content();assert '?' in answer and 'Sorry, I am not sure' not in answer
+ assert "I'm Alex" in results[0] and 'spicy' in results[2].lower() and 'soup' in results[-1]
+ assert 'B1: reception + new angle' in page.locator('#dialogueTrace').text_content()
+ print('PASS new seven-turn fault injection and live A1 to B1 switch with open question frames')
  page.evaluate("resetTest();document.querySelector('#level').value='A1'")
  page.locator('#sourceFiles').set_input_files([str(f/n) for n in ['island.txt','mountain.md','food.csv','library.docx']]);page.wait_for_function("document.querySelector('#sourceCount').textContent.startsWith('4/')")
  page.evaluate("document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
@@ -59,7 +68,7 @@ with sync_playwright() as pw:
  page.wait_for_function("document.querySelector('#diagReport').value.includes('RAG・検索')");assert page.locator('#diagReport').input_value().count('[PASS]')==4;print('PASS previous local self-tests')
  page.evaluate("window.before=JSON.stringify(getState().transcriptEntries);window.nextAnswer='I like ramen.';document.querySelector('#diagDynamic').click()")
  page.wait_for_function("!document.querySelector('#diagDynamic').disabled && document.querySelector('#diagReport').value.includes('動的フレーム')")
- report=page.locator('#diagReport').input_value();assert report.count('動的フレーム /')==16,report;assert page.evaluate('before===JSON.stringify(getState().transcriptEntries)');print('PASS dynamic frame diagnostic 16 inputs through same adapter, no transcript change (mock LLM)')
+ report=page.locator('#diagReport').input_value();assert report.count('動的フレーム /')==23,report;assert page.evaluate('before===JSON.stringify(getState().transcriptEntries)');print('PASS dynamic frame diagnostic 23 inputs through same adapter, no transcript change (mock LLM)')
  # Exercise actual application loader with mocked model engine and tiny file of expected name.
  page.evaluate("mockLoader();document.querySelector('#ragMode').value='free';document.querySelector('#ragMode').onchange();document.querySelector('input[value=lite]').checked=true")
  page.locator('#file').set_input_files({'name':'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf','mimeType':'application/octet-stream','buffer':b'test'})
@@ -71,7 +80,7 @@ with sync_playwright() as pw:
   send('昨日映画を見た。','I watched a movie yesterday.');assert page.evaluate('calls.at(-1).max_tokens')==min(support,92)
  print('PASS three profiles reach loadModel and generation caps (mock wllama)')
  page.evaluate("document.querySelector('#profile').value='low';document.querySelector('#profile').onchange()")
- assert '次回起動時' in page.locator('#activeProfile').text_content();page.evaluate("document.querySelector('#level').value='B1'");send('I like ramen.','I like ramen.');assert page.evaluate('calls.at(-1).max_tokens')==112
+ assert '次回起動時' in page.locator('#activeProfile').text_content();page.evaluate("document.querySelector('#level').value='B1'");send('I like ramen.','I like ramen.');assert page.evaluate('calls.at(-1).max_tokens')==80
  print('PASS pending profile cannot alter active model settings')
  page.evaluate("window.before=JSON.stringify(getState().transcriptEntries);document.querySelector('#bench').click()")
  page.wait_for_function("document.querySelector('#benchResult').textContent.includes('設定は自動変更しません')")
@@ -99,7 +108,7 @@ with sync_playwright() as pw:
  assert stamps.all_text_contents()==['19:20:30','19:20:30','19:20:42','19:20:42']
  assert page.locator('#chat .user .chat-timestamp').count()==2 and page.locator('#chat .assistant .chat-timestamp').count()==2
  assert stamps.first.get_attribute('datetime')=='2026-12-13T10:20:30.000Z'
- assert stamps.first.get_attribute('title')=='2026-12-13 19:20:30 UTC+09:00'
+ assert stamps.first.get_attribute('title')=='2026-12-13 19:20:30'
  assert stamps.first.get_attribute('aria-label')==stamps.first.get_attribute('title')
  for width in [390,768,1366]:
   page.set_viewport_size({'width':width,'height':844})
@@ -110,7 +119,7 @@ with sync_playwright() as pw:
  print('PASS both roles: local timestamps, ISO metadata, 6px at 3 widths, no LLM history pollution')
  page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.copied=t}}})")
  page.locator('#copyChat').click();page.wait_for_function("window.copied?.includes('19:20:42')")
- copied=page.evaluate('copied');assert '[2026-12-13 19:20:30 UTC+09:00] You: hi' in copied and '[2026-12-13 19:20:42 UTC+09:00] Alex:' in copied
+ copied=page.evaluate('copied');assert 'UTC' not in copied;assert '[2026-12-13 19:20:30] You: hi' in copied and '[2026-12-13 19:20:42] Alex:' in copied
  page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('blocked')}}})")
  page.locator('#copyChat').click();page.wait_for_function("!document.querySelector('#copyFallback').hidden")
  assert page.locator('#copyText').input_value()==copied

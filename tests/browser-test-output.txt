@@ -1,11 +1,12 @@
 PASS four model template routes, meaning-preserving translation (mock LLM)
 PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS
 PASS A2 question streak and dynamic prompt
+PASS new seven-turn fault injection and live A1 to B1 switch with open question frames
 PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass
 PASS sequential bilingual TTS, default rate, stop invalidates callback (mock speech synthesis)
 PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
 PASS previous local self-tests
-PASS dynamic frame diagnostic 16 inputs through same adapter, no transcript change (mock LLM)
+PASS dynamic frame diagnostic 23 inputs through same adapter, no transcript change (mock LLM)
 PASS three profiles reach loadModel and generation caps (mock wllama)
 PASS pending profile cannot alter active model settings
 PASS two actual benchmark calls to mock engine, no transcript change

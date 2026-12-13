@@ -1,9 +1,9 @@
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.0';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.0';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.0';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.0';
-import {initDiagnostics} from './diagnostics.js?v=0.3.0';
-import {initSources,formatRefs} from './sources.js?v=0.3.0';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.1';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.1';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.1';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.1';
+import {initDiagnostics} from './diagnostics.js?v=0.3.1';
+import {initSources,formatRefs} from './sources.js?v=0.3.1';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -25,7 +25,7 @@ const sourceManager=initSources(()=>activeConfig?.profile||requestedProfile());
 let transcriptEntries=[], copyEpoch=0;
 function updateCopy(){ $('copyChat').disabled=transcriptEntries.length===0; }
 function clearCopy(){copyEpoch++;$('copyStatus').textContent='';$('copyFallback').hidden=true;$('copyText').value='';updateCopy();}
-function localTimestamp(date){const pad=n=>String(n).padStart(2,'0');const time=`${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;const offset=-date.getTimezoneOffset();const zone=`${offset<0?'-':'+'}${pad(Math.floor(Math.abs(offset)/60))}:${pad(Math.abs(offset)%60)}`;return {time,full:`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${time} UTC${zone}`,iso:date.toISOString()};}
+function localTimestamp(date){const pad=n=>String(n).padStart(2,'0');const time=`${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;return {time,full:`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${time}`,iso:date.toISOString()};}
 function formatTranscript(){return transcriptEntries.map(({role,text,refs,timestamp})=>`${timestamp?'['+timestamp.full+'] ':''}${role==='user'?'You':'Alex'}: ${text}${refs?.length?'\n参照資料（AIへの入力）:\n'+formatRefs(refs):''}`).join('\n\n');}
 async function copyChat(){
  const text=formatTranscript();if(!text)return;
@@ -115,7 +115,7 @@ async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
   return visibleAnswer(res.choices?.[0]?.message?.content,current);
  },{signal});return {...result,tokens:tokenKnown?tokens:null};
 }
-function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n質問枠: ${trace.question||'なし'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
+function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n質問枠: ${trace.question||'なし'} / ${trace.questionType||'—'} / 展開: ${trace.branch||'—'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
 async function send(text,mode='normal'){
  text=text.trim().slice(0,240);if(!ready||busy||recognition||preparing||!text)return;
  clearLiveTimer();stopTTS();busy=true;controller=new AbortController();controls();bubble('user',text);
@@ -178,7 +178,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.0',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.1',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -308,8 +308,8 @@ initDiagnostics({isBusy:()=>busy||preparing||!!recognition||tts||live,
  },
  async dynamicTest(report){
  if(!ready)throw Error('AIを先に起動してください。');busy=true;controller=new AbortController();controls();const signal=controller.signal;
- let total=0,calls=0,fallbacks=0,slots=0,modelSlots=0;const groups=[{level:'A1',topic:'Food',inputs:['hi','lets speak','ramen','delightful?','I like seven eleven ramen','you speek very difficurt','I like sushi','昨日、友達と映画を見た。','What food do you like?','Math is difficult.']},{level:'A2',topic:'Movies',inputs:['I like movies.','I watched a movie yesterday.','What movies do you like?']},{level:'B1',topic:'Music',inputs:['I love music.','Music helps me relax.','I disagree with you.']}];
- try{for(const group of groups){let state=newState(),prior=[],last='';for(const input of group.inputs){if(signal.aborted)throw new DOMException('Stopped','AbortError');const t=performance.now();const r=await runDialogue(input,'normal',null,state,group.level,group.topic,prior,last,signal);state=r.state;last=r.text;total++;calls+=r.trace.calls;fallbacks+=Number(r.trace.fallback);if(r.trace.frame.startsWith('A1: reception')){slots++;modelSlots+=Number(r.trace.slotSource==='model');}prior.push({role:'user',content:input},{role:'assistant',content:last});report({name:`動的フレーム / ${models[current].label} / ${group.level} / ${r.trace.intent}`,state:'REVIEW',detail:`入力: ${input}\n話題: ${r.trace.topic} / ${r.trace.frame} / LLM ${r.trace.calls}回 / 代替=${r.trace.fallback} / 一文の出所=${r.trace.slotSource}\n指示: ${r.trace.prompt||'JS処理'}\n${r.trace.attempts.map(a=>`生出力: ${a.raw||'（空）'} / 検査: ${a.issues.join(', ')||'通過'}`).join('\n')}\n最終: ${r.text}`,seconds:((performance.now()-t)/1000).toFixed(2)});}}report({name:'動的制御の集計',state:'REVIEW',detail:`${total}発話 / LLM ${calls}回 / 代替 ${fallbacks}回 / A1通常フレームのLLM一文採用 ${modelSlots}/${slots}（品質は目視評価）`});}finally{busy=false;controller=null;controls();}
+ let total=0,calls=0,fallbacks=0,slots=0,modelSlots=0;const groups=[{level:'A1',topic:'Food',inputs:['hi','lets speak','ramen','delightful?','I like seven eleven ramen','you speek very difficurt','I like sushi','昨日、友達と映画を見た。','What food do you like?','Math is difficult.']},{level:'A2',topic:'Movies',inputs:['I like movies.','I watched a movie yesterday.','What movies do you like?']},{level:'B1',topic:'Music',inputs:['I love music.','Music helps me relax.','I disagree with you.']},{level:'A1',topic:'Food',inputs:['hellp','ramne','yes, spicy','yes','yes',{input:'Yes, i ike rame',level:'B1'},{input:'I like miso type',level:'B1'}]}];
+ try{for(const group of groups){let state=newState(),prior=[],last='';for(const item of group.inputs){const input=typeof item==='string'?item:item.input,level=typeof item==='string'?group.level:item.level;if(signal.aborted)throw new DOMException('Stopped','AbortError');const t=performance.now();const r=await runDialogue(input,'normal',null,state,level,group.topic,prior,last,signal);state=r.state;last=r.text;total++;calls+=r.trace.calls;fallbacks+=Number(r.trace.fallback);if(r.trace.frame.includes('optional LLM statement')||r.trace.frame.includes('new angle')){slots++;modelSlots+=Number(r.trace.slotSource==='model');}prior.push({role:'user',content:input},{role:'assistant',content:last});report({name:`動的フレーム / ${models[current].label} / ${level} / ${r.trace.intent}`,state:'REVIEW',detail:`入力: ${input}\n話題: ${r.trace.topic} / ${r.trace.frame} / 質問=${r.trace.questionType} / 展開=${r.trace.branch||'—'} / LLM ${r.trace.calls}回 / 代替=${r.trace.fallback} / 一文の出所=${r.trace.slotSource}\n指示: ${r.trace.prompt||'JS処理'}\n${r.trace.attempts.map(a=>`生出力: ${a.raw||'（空）'} / 検査: ${a.issues.join(', ')||'通過'}`).join('\n')}\n最終: ${r.text}`,seconds:((performance.now()-t)/1000).toFixed(2)});}}report({name:'動的制御の集計',state:'REVIEW',detail:`${total}発話 / LLM ${calls}回 / 代替 ${fallbacks}回 / 通常フレームのLLM内容採用 ${modelSlots}/${slots}（品質は目視評価）`});}finally{busy=false;controller=null;controls();}
  },
  async asrTest(file){if(!asrReady)throw Error('先に音声モードの日英自動で「音声認識を準備」を実行してください。');if(file.size>5*1024*1024)throw Error('5MB以内の短いテスト音声を選択してください。');busy=true;controls();let ctx;try{ctx=new AudioContext();const decoded=await ctx.decodeAudioData(await file.arrayBuffer());if(decoded.duration>20||decoded.duration<.25)throw Error('0.25～20秒の音声を選択してください。');const offline=new OfflineAudioContext(1,Math.round(decoded.duration*16000),16000);const src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start();const audio=(await offline.startRendering()).getChannelData(0);const t=performance.now();const res=await callASR('transcribe',{audio},[audio.buffer]);return {name:'実Whisper文字起こし',state:res.text?.trim()?'REVIEW':'FAIL',detail:res.text?.trim()||'空の応答',seconds:((performance.now()-t)/1000).toFixed(2)};}finally{if(ctx)await ctx.close().catch(()=>{});busy=false;controls();}}
 });
