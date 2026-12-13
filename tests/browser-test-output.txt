@@ -18,4 +18,5 @@ PASS both roles: local timestamps, ISO metadata, 6px at 3 widths, no LLM history
 PASS timestamped copy success/fallback, replay unchanged, timestamp reset (mock clipboard/TTS)
 PASS extended shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)
 PASS one-click 30-turn diagnostic, checkpoint and automatic JSON, 4 correct recall/0 calls, ordinary conversation unchanged (mock LLM)
+PASS one-click theme diagnostic 60 inputs across 5 levels, automatic save, topic-state checks, ordinary conversation unchanged (mock LLM)
 PASS no page errors

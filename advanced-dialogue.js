@@ -37,18 +37,18 @@ const stages=['concrete','comparison','abstraction','new example','callback'];
 const clone=v=>JSON.parse(JSON.stringify(v));
 export function prepareAdvanced(state,p){
  const level=p.level,window=level==='B2'?4:5, input=clip(p.input,240), previous=state.advanced;
- const reset=!previous||previous.level!==level||previous.selected!==state.selected||previous.mode!==state.mode||shift(input);
+ const reset=!previous||previous.level!==level||previous.selected!==state.selected||previous.mode!==state.mode||(!state.theme&&shift(input));
  let a=reset?{level,selected:state.selected,mode:state.mode,turns:[],used:[],phase:0,cycle:0,lensIndex:0,origin:'',domain:'',theme:'',tentative:false}:clone(previous);
  // Recognize a new explicit subject; an analogy proposed by Alex or a reply to it is not itself a reset.
- const domain=findDomain(input);
+ const domain=state.theme?graph.find(d=>d.id===state.theme.domain):findDomain(input);
  if(a.awaitingOrigin&&p.intent!=='opening'&&!short(input)){a.origin=clip(input,100);a.domain=domain?.id||'';a.theme=domain?.theme||'';a.tentative=!!domain;a.awaitingOrigin=false;}
  const old=graph.find(d=>d.id===a.domain);
  const last=a.turns.at(-1), contextTerms=terms(a.turns.map(t=>t.user+' '+t.reply).join(' '));
  const linked=short(input)||dissent(input)||terms(input).some(w=>contextTerms.includes(w));
  const newUnknown=!domain&&old&&!linked&&/^(?:i (?:started|enjoy|love|like|bought|visited|went to|am interested in)|my (?:hobby|favorite subject) is)\b/i.test(input)&&terms(input).length>=2;
- if(!reset&&(newUnknown||domain&&old&&domain.id!==old.id&&!linked&&!terms(old.other).some(w=>terms(input).includes(w))&&!domain.match.test(last?.reply||''))){a={...a,turns:[],used:[],phase:0,cycle:0,lensIndex:0,origin:'',domain:'',theme:'',tentative:false,alternative:'',awaitingOrigin:false};}
+ if(!state.theme&&!reset&&(newUnknown||domain&&old&&domain.id!==old.id&&!linked&&!terms(old.other).some(w=>terms(input).includes(w))&&!domain.match.test(last?.reply||''))){a={...a,turns:[],used:[],phase:0,cycle:0,lensIndex:0,origin:'',domain:'',theme:'',tentative:false,alternative:'',awaitingOrigin:false};}
  const d=graph.find(x=>x.id===a.domain)||(!a.origin?domain|| (p.intent==='opening'?chosenDomain(state.selected):null):null);
- if(!a.origin){a.origin=p.intent==='opening'?(d?.anchor||'an interesting everyday topic'):clip(input,100);a.domain=d?.id||'';a.theme=d?.theme||'';a.tentative=!!d;a.awaitingOrigin=p.intent==='opening';}
+ if(!a.origin){a.origin=p.intent==='opening'?(d?.anchor||'an interesting everyday topic'):clip(state.theme?.origin||input,100);a.domain=d?.id||'';a.theme=d?.theme||'';a.tentative=!!d;a.awaitingOrigin=p.intent==='opening';}
  const disagree=dissent(input), thin=short(input), phase=level==='C1'?Math.min(a.phase,4):null;
  let move=level==='C1'?stages[phase]:moveNames.find(m=>!a.used.includes(m))||moveNames[0];
  if(disagree)move='reconsider';else if(thin)move='elicit';
@@ -95,7 +95,7 @@ export function prepareAdvanced(state,p){
  return {a,level,window,phase,move,idea,question,anchors,ack,min,max,advance,instruction,disagree,thin};
 }
 export function auditAdvanced(raw,x,wordCount,questionCount,endsInEnglish){const t=String(raw||'').trim(),issues=[];const n=wordCount(t);if(n<x.min||n>x.max-12)issues.push('advanced-length');if(questionCount(t)||!endsInEnglish(t)||!/[.!]["”']?$/.test(t)||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t))issues.push('advanced-format');if(/\b(?:as an ai|how can i assist|i am not sure|i (?:visited|bought|went|worked|was born)|my (?:wife|husband|children|parents))\b/i.test(t)||/^(?:Alex|Assistant|User):/im.test(t))issues.push('advanced-persona');if(/^(?:nice|great|interesting|i see|that is interesting|that sounds good)[.!]$/i.test(t))issues.push('advanced-generic');if(x.anchors.length&&!x.anchors.some(w=>terms(t).includes(w)))issues.push('advanced-anchor');if(x.a.turns.some(r=>r.reply.toLowerCase().includes(t.toLowerCase())&&t))issues.push('advanced-repeat');if(x.phase===4&&!x.disagree&&!x.thin&&x.a.domain&&!graph.find(d=>d.id===x.a.domain)?.match.test(t)&&!terms(t).some(w=>terms(x.a.origin).includes(w)))issues.push('callback-origin');if(x.disagree&&/\b(?:we agree|you agree|exactly|you are right about everything)\b/i.test(t))issues.push('advanced-dissent');return issues;}
-export function finishAdvanced(x,reply,input){const a=x.a; a.turns.push({user:clip(input,120),reply:clip(reply,180),move:x.move,phase:x.phase});a.turns=a.turns.slice(-x.window);if(x.advance){a.used.push(x.move);if(a.used.length>12)a.used=a.used.slice(-12);if(x.level==='C1'){if(x.phase===4){a.phase=0;a.cycle++;a.origin='';a.theme='';a.domain='';a.used=[];a.alternative='';a.awaitingOrigin=false;}else a.phase++;}}return a;}
+export function finishAdvanced(x,reply,input){const a=x.a; a.turns.push({user:clip(input,120),reply:clip(reply,180),move:x.move,phase:x.phase});a.turns=a.turns.slice(-x.window);if(x.advance){a.used.push(x.move);if(a.used.length>12)a.used=a.used.slice(-12);if(x.level==='C1'){if(x.phase===4){a.phase=0;a.cycle++;a.used=[];a.alternative='';a.awaitingOrigin=false;}else a.phase++;}}return a;}
 
 // Side questions, requests for clarification and direct answers stay in the rolling memory but never advance the arc.
 export function rememberAdvancedSide(a,input,reply){if(!a)return a;const next=clone(a);next.turns.push({user:clip(input,120),reply:clip(reply,180),move:'side',phase:null});next.turns=next.turns.slice(-(next.level==='B2'?4:5));return next;}

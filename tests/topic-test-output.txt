@@ -1,0 +1,94 @@
+PASS A1 ramen: 12 consecutive exchanges, no unrelated topic
+PASS A1 sushi: 12 consecutive exchanges, no unrelated topic
+PASS A1 pizza: 12 consecutive exchanges, no unrelated topic
+PASS A1 movies: 12 consecutive exchanges, no unrelated topic
+PASS A1 music: 12 consecutive exchanges, no unrelated topic
+PASS A1 games: 12 consecutive exchanges, no unrelated topic
+PASS A1 school: 12 consecutive exchanges, no unrelated topic
+PASS A1 camera: 12 consecutive exchanges, no unrelated topic
+PASS A1 astronomy: 12 consecutive exchanges, no unrelated topic
+PASS A1 minerals: 12 consecutive exchanges, no unrelated topic
+PASS A2 ramen: 12 consecutive exchanges, no unrelated topic
+PASS A2 sushi: 12 consecutive exchanges, no unrelated topic
+PASS A2 pizza: 12 consecutive exchanges, no unrelated topic
+PASS A2 movies: 12 consecutive exchanges, no unrelated topic
+PASS A2 music: 12 consecutive exchanges, no unrelated topic
+PASS A2 games: 12 consecutive exchanges, no unrelated topic
+PASS A2 school: 12 consecutive exchanges, no unrelated topic
+PASS A2 camera: 12 consecutive exchanges, no unrelated topic
+PASS A2 astronomy: 12 consecutive exchanges, no unrelated topic
+PASS A2 minerals: 12 consecutive exchanges, no unrelated topic
+PASS B1 ramen: 12 consecutive exchanges, no unrelated topic
+PASS B1 sushi: 12 consecutive exchanges, no unrelated topic
+PASS B1 pizza: 12 consecutive exchanges, no unrelated topic
+PASS B1 movies: 12 consecutive exchanges, no unrelated topic
+PASS B1 music: 12 consecutive exchanges, no unrelated topic
+PASS B1 games: 12 consecutive exchanges, no unrelated topic
+PASS B1 school: 12 consecutive exchanges, no unrelated topic
+PASS B1 camera: 12 consecutive exchanges, no unrelated topic
+PASS B1 astronomy: 12 consecutive exchanges, no unrelated topic
+PASS B1 minerals: 12 consecutive exchanges, no unrelated topic
+PASS B2 ramen: 12 consecutive exchanges, no unrelated topic
+PASS B2 sushi: 12 consecutive exchanges, no unrelated topic
+PASS B2 pizza: 12 consecutive exchanges, no unrelated topic
+PASS B2 movies: 12 consecutive exchanges, no unrelated topic
+PASS B2 music: 12 consecutive exchanges, no unrelated topic
+PASS B2 games: 12 consecutive exchanges, no unrelated topic
+PASS B2 school: 12 consecutive exchanges, no unrelated topic
+PASS B2 camera: 12 consecutive exchanges, no unrelated topic
+PASS B2 astronomy: 12 consecutive exchanges, no unrelated topic
+PASS B2 minerals: 12 consecutive exchanges, no unrelated topic
+PASS C1 ramen: 12 consecutive exchanges, no unrelated topic
+PASS C1 sushi: 12 consecutive exchanges, no unrelated topic
+PASS C1 pizza: 12 consecutive exchanges, no unrelated topic
+PASS C1 movies: 12 consecutive exchanges, no unrelated topic
+PASS C1 music: 12 consecutive exchanges, no unrelated topic
+PASS C1 games: 12 consecutive exchanges, no unrelated topic
+PASS C1 school: 12 consecutive exchanges, no unrelated topic
+PASS C1 camera: 12 consecutive exchanges, no unrelated topic
+PASS C1 astronomy: 12 consecutive exchanges, no unrelated topic
+PASS C1 minerals: 12 consecutive exchanges, no unrelated topic
+USER_LOG_REPLAY A1 [{"u":"hi","reply":"Hi! I'm Alex. I love ramen. What food do you like?","theme":{"domain":"food","topic":"Food","label":"food","origin":"Food","turns":0,"reason":"opening","provisional":true,"minTurns":10,"changed":false},"branch":"food","issues":[]},{"u":"I rake miso ramen","reply":"Nice! I like ramen. What do you like about miso ramen?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":1,"reason":"learner-first","provisional":false,"minTurns":10,"changed":true},"branch":"ramen-taste","issues":[]},{"u":"its deep broth. it has great impression","reply":"Great! What makes the soup taste so good?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":2,"reason":"continuation","provisional":false,"minTurns":10,"changed":false},"branch":"ramen-broth","issues":["questions","topic-shift","slot","topic","slot-claim"]}]
+PASS A1 exact A2 report: speech error, anaphora, broth
+PASS A1: learner-led changes before 10, explicit and implicit
+PASS A1: change-topic request with no target asks learner
+PASS A1: support and repeat do not change current theme
+PASS A1: repeated short answers do not force topic change
+USER_LOG_REPLAY A2 [{"u":"hi","reply":"Hi! I'm Alex. I love ramen. What food do you like?","theme":{"domain":"food","topic":"Food","label":"food","origin":"Food","turns":0,"reason":"opening","provisional":true,"minTurns":10,"changed":false},"branch":"food","issues":[]},{"u":"I rake miso ramen","reply":"Nice! For me, the soup is a big part of what makes ramen good. What do you like about miso ramen?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":1,"reason":"learner-first","provisional":false,"minTurns":10,"changed":true},"branch":"ramen-taste","issues":["expansion-format","new-angle"]},{"u":"its deep broth. it has great impression","reply":"Great! A rich soup can make ramen taste very different.","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":2,"reason":"continuation","provisional":false,"minTurns":10,"changed":false},"branch":"ramen-broth","issues":["questions","topic-shift","new-angle"]}]
+PASS A2 exact A2 report: speech error, anaphora, broth
+PASS A2: learner-led changes before 10, explicit and implicit
+PASS A2: change-topic request with no target asks learner
+PASS A2: support and repeat do not change current theme
+PASS A2: repeated short answers do not force topic change
+USER_LOG_REPLAY B1 [{"u":"hi","reply":"Hi! I'm Alex. I love ramen. What food do you like?","theme":{"domain":"food","topic":"Food","label":"food","origin":"Food","turns":0,"reason":"opening","provisional":true,"minTurns":10,"changed":false},"branch":"food","issues":[]},{"u":"I rake miso ramen","reply":"Nice! For me, the soup is a big part of what makes ramen good. What do you like about miso ramen?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":1,"reason":"learner-first","provisional":false,"minTurns":10,"changed":true},"branch":"ramen-taste","issues":["expansion-format","new-angle"]},{"u":"its deep broth. it has great impression","reply":"Great! A rich soup can make ramen taste very different.","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I like miso ramen","turns":2,"reason":"continuation","provisional":false,"minTurns":10,"changed":false},"branch":"ramen-broth","issues":["questions","topic-shift","new-angle"]}]
+PASS B1 exact A2 report: speech error, anaphora, broth
+PASS B1: learner-led changes before 10, explicit and implicit
+PASS B1: change-topic request with no target asks learner
+PASS B1: support and repeat do not change current theme
+PASS B1: repeated short answers do not force topic change
+USER_LOG_REPLAY B2 [{"u":"hi","reply":"Hi, I'm Alex. I have been thinking about food and cost and experience. What makes a meal worth paying more for?","theme":{"domain":"food","topic":"Food","label":"food","origin":"Food","turns":0,"reason":"opening","provisional":true,"minTurns":10,"changed":false},"branch":"opening","issues":["advanced-length","advanced-format","advanced-anchor"]},{"u":"I rake miso ramen","reply":"I see what you mean. A cheap meal can still be a memorable experience. What makes a meal worth paying more for?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I rake miso ramen","turns":1,"reason":"learner-first","provisional":false,"minTurns":10,"changed":true},"branch":"value","issues":["advanced-length","advanced-anchor"]},{"u":"its deep broth. it has great impression","reply":"That reminds me of something. Coffee is easy to make at home, yet a coffee shop offers a different experience.","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I rake miso ramen","turns":2,"reason":"continuation","provisional":false,"minTurns":10,"changed":false},"branch":"compare","issues":["advanced-length","advanced-format","advanced-anchor","topic-shift"]}]
+PASS B2 exact A2 report: speech error, anaphora, broth
+PASS B2: learner-led changes before 10, explicit and implicit
+PASS B2: change-topic request with no target asks learner
+PASS B2: support and repeat do not change current theme
+PASS B2: repeated short answers do not force topic change
+USER_LOG_REPLAY C1 [{"u":"hi","reply":"Hi, I'm Alex. I have been thinking about food and cost and experience. What makes a meal worth paying more for?","theme":{"domain":"food","topic":"Food","label":"food","origin":"Food","turns":0,"reason":"opening","provisional":true,"minTurns":10,"changed":false},"branch":"opening","issues":["advanced-length","advanced-format","advanced-anchor"]},{"u":"I rake miso ramen","reply":"I see what you mean. A cheap meal can still be a memorable experience. What makes a meal worth paying more for?","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I rake miso ramen","turns":1,"reason":"learner-first","provisional":false,"minTurns":10,"changed":true},"branch":"concrete","issues":["advanced-length","advanced-anchor"]},{"u":"its deep broth. it has great impression","reply":"That is an interesting comparison. Coffee is easy to make at home, yet a coffee shop offers a different experience.","theme":{"domain":"food","topic":"Food","label":"ramen","origin":"I rake miso ramen","turns":2,"reason":"continuation","provisional":false,"minTurns":10,"changed":false},"branch":"comparison","issues":["advanced-length","advanced-format","advanced-anchor","topic-shift"]}]
+PASS C1 exact A2 report: speech error, anaphora, broth
+PASS C1: learner-led changes before 10, explicit and implicit
+PASS C1: change-topic request with no target asks learner
+PASS C1: support and repeat do not change current theme
+PASS C1: repeated short answers do not force topic change
+PASS CEFR change preserves one common topic count across all bands
+PASS menu selection explicitly changes theme; raw memory remains
+PASS B2/C1 linked examples are not topic switches
+PASS independent topic audit: rejects mixed unrelated second sentence, allows related comparison
+PASS valid on-theme model statement is retained rather than blindly replaced
+PASS abort does not commit theme change or increment
+PASS RAG uses own evidence path without topic guard
+PASS Japanese explicit topic request follows learner
+PASS explicit named subject with definite article can change topic
+PASS language translation about a different subject remains a side action
+PASS brief unrelated noun in relevant comparison does not replace theme
+PASS new topic at the eleventh turn also follows learner, no forced reset
+PASS unspecified alternative topic is not fabricated
+88 passed, 0 failed; 784 runTurn calls; minimum=10

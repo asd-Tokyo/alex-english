@@ -44,7 +44,7 @@ export function observeMemory(m,input,intent,topic){
   else if(id==='ramen-cooking'&&!pref&&/\b(?:eggs?|corn|butter|pork|salt|garlic|onions?|vegetables)\b/.test(s))v=s;
   else if(id==='food-home'&&foodItem.test(s)&&!pref)v=s;
   else if(id==='food-drink'&&/\b(?:tea|coffee|water|milk|juice|cola|soda)\b/.test(s))v=s;
-  else if(id==='ramen-taste'&&/\b(?:soup|taste|flavor|flavour|noodles|spicy|salty|sweet|rich)\b/.test(s))v=s;
+  else if(id==='ramen-taste'&&/\b(?:soup|broth|taste|flavor|flavour|noodles|spicy|salty|sweet|rich)\b/.test(s))v=s;
   else if(id==='sushi-type'&&/\b(?:tuna|salmon|fish|egg|shrimp|squid)\b/.test(s))v=s;
   else if(id==='pizza-type'&&/\b(?:cheese|pepperoni|ham|mushrooms?|tomato|pineapple)\b/.test(s))v=s;
   else if(id==='movie-kind'&&/\b(?:action|science fiction|sci-fi|comedy|horror|anime|drama|movies?)\b/.test(s))v=s;
