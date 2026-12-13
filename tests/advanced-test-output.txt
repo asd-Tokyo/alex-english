@@ -1,0 +1,40 @@
+B2 REPLAY [{"input":"I like cheap ramen.","reply":"I see what you mean. A cheap meal can still be a memorable experience. What makes a meal worth paying more for?","move":"value","retained":0},{"input":"The atmosphere matters more to me.","reply":"That reminds me of something. Coffee is easy to make at home, yet a coffee shop offers a different experience. What do people value about eating or drinking out?","move":"compare","retained":1},{"input":"Coffee shops give me time to relax.","reply":"There is another way to look at it. Price and quality are not always the same thing.","move":"assumption","retained":2},{"input":"I value a memorable experience.","reply":"That is an interesting angle. A meal can connect us to a place or a memory. How does the setting change your experience?","move":"culture","retained":3},{"input":"Price also matters to some people.","reply":"I see what you mean. Someone with different priorities might make quite a different choice. How might someone else see this?","move":"perspective","retained":4},{"input":"A meal can bring back memories.","reply":"I see your point. A cheap meal can still be a memorable experience.","move":"value","retained":4}]
+PASS B2 maintains four turns, multiple angles and pauses after two questions
+C1 REPLAY [{"input":"I still use an old digital camera.","reply":"I see what you mean. An old camera can make taking a photo feel different from using a phone. What matters more to you when taking a picture?","phase":1,"origin":"I still use an old digital camera."},{"input":"New cameras are not always better.","reply":"That is an interesting comparison. Newer technology does not always make an activity more enjoyable. What can an older camera offer that a new one cannot?","phase":2,"origin":"I still use an old digital camera."},{"input":"Limitations make creative choices interesting.","reply":"There may be a broader point here. Perhaps the issue is the balance between convenience and enjoyment.","phase":3,"origin":"I still use an old digital camera."},{"input":"Learning English takes effort.","reply":"That makes me think of another example. A translation app can produce a sentence quickly, but trying to say it ourselves can be part of the experience of learning. How might that work in practice?","phase":4,"origin":"I still use an old digital camera."},{"input":"The process matters as much as the result.","reply":"That brings us back to the original point. The old camera may offer a different way of taking pictures; perhaps the process matters as much as the result.","phase":5,"origin":"I still use an old digital camera."}]
+PASS C1 five-stage concrete-to-abstract callback, no question at closure
+PASS same input B2 vs C1 has different time horizon and phase structure
+PASS short yes/no does not advance C1 and repeated elicitation varies
+PASS explicit dissent pauses and removes rejected theme, next phase replans
+PASS explicit topic switch resets origin and phase
+PASS implicit domain change switches topic rather than returning to food
+PASS new unknown subject after known domain does not invent lens
+PASS unknown topic allows relevant varied LLM statements
+PASS specific meaningful model candidate is used, not fixed canned reply
+PASS reject invalid model candidate Nice!
+PASS reject invalid model candidate How can I assist you today?
+PASS reject invalid model candidate The camera is
+PASS reject invalid model candidate Do you like cameras?
+PASS reject invalid model candidate I visited Paris with my wife yesterday.
+PASS reject invalid model candidate My wife likes cameras.
+PASS reject invalid model candidate The price of a meal is important.
+PASS reject invalid model candidate A camera can be useful. A camera can be useful. A camer
+PASS reject invalid model candidate カメラが好きです。
+PASS reject invalid model candidate Alex: A camera can change the experience of taking a pi
+PASS callback candidate must mention the original subject
+PASS direct persona answer is level-specific, no fabricated biography
+PASS side question retains memory but does not advance arc
+PASS level change starts independent upper-level plan; A1 not altered
+PASS source mode bypasses advanced frame and resets old state
+PASS aborted generation does not commit turn state
+PASS engine error degrades to controlled fallback
+PASS bounded state and model calls over long series
+PASS B2 same starting state chooses a different move for different interests
+PASS no repeated B2 move in four-turn rolling window over 18 turns
+PASS C1 five-turn arc works for other known domains
+PASS opening is separate from five substantive C1 turns
+PASS holdout: starting Food does not overwrite learner-selected subject after opening
+PASS holdout: a known subject can change to unrelated known subject mid-arc
+PASS holdout: no false commitment after repeated disagreement
+PASS holdout: input-like role labels are not accepted as LLM content
+PASS long mixed-script side reply is bounded in memory and not repeated in model input
+37 passed, 0 failed

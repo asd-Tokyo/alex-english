@@ -1,0 +1,38 @@
+REPLAY Hi! I'm Alex. I love ramen. What food do you like? | Miso ramen! I like ramen. What do you like about miso ramen? | I see. I like miso ramen. What do you put on ramen? | Sorry! You said miso ramen.
+PASS reported log: typo, followup, recall without calling model
+PASS A1: six raw pairs, then oldest evicted
+PASS A2: six raw pairs, then oldest evicted
+PASS B1: six raw pairs, then oldest evicted
+PASS B2: six raw pairs, then oldest evicted
+PASS C1: six raw pairs, then oldest evicted
+PASS A1: no repeated known ramen type
+PASS A2: no repeated known ramen type
+PASS B1: no repeated known ramen type
+PASS level switch retains data and six pairs
+PASS sixth-oldest unknown topic verbatim recall
+PASS seventh-oldest unknown not falsely recalled
+PASS pending question answer: toppings and place
+PASS bare yes does not fabricate answer
+PASS explicit denial no false positive
+PASS change of preference overrides prior type
+PASS explicit recall correction is acknowledged, not falsely remembered
+PASS do not mistake other speaker preference for learner
+PASS do not treat conditional as learner fact
+PASS normal past reporting not recall request
+PASS remembering cannot invent a food with no evidence
+PASS explicit new known topic does not inject old food packet
+PASS unknown new subject is not forced into Food
+PASS support route preserves pending and does not invent knowledge
+PASS location at school remains answer to food place question
+PASS RAG cannot see or change free dialogue facts
+PASS B2 topic shift never sends old Food memory to camera arc
+PASS C1 phase progression and six shared turns independently
+PASS failed or cancelled generation does not mutate original memory
+PASS bounded UTF8 evidence with long Japanese and malicious quoted input
+PASS new state resets session facts
+PASS B2 and C1 can recall a sixth-oldest raw learner statement
+PASS older relevant lexical evidence is selected within extra budget, unrelated not selected
+PASS eating a food does not necessarily mean liking it
+PASS a negative evaluation is not a positive preference
+PASS recall about ramen must not return an unrelated sushi preference
+36 passed, 0 failed
