@@ -1,7 +1,7 @@
 // Local, conservative device profiles. Browser RAM is a coarse hint, not free memory.
 export const PROFILES=Object.freeze({
  low:Object.freeze({label:'省リソース',context:1024,batch:32,threads:2,normal:88,support:112,evidence:800,hits:2,history:1000,pairs:2,previous:160}),
- standard:Object.freeze({label:'標準',context:2048,batch:64,threads:4,normal:128,support:192,evidence:1600,hits:4,history:2400,pairs:5,previous:320}),
+ standard:Object.freeze({label:'標準',context:4096,batch:64,threads:4,normal:128,support:192,evidence:1600,hits:4,history:2400,pairs:5,previous:320}),
  high:Object.freeze({label:'高性能',context:4096,batch:128,threads:8,normal:128,support:192,evidence:2400,hits:6,history:5200,pairs:10,previous:480})
 });
 export function chooseProfile(memory,cores){return Number.isFinite(memory)&&memory>=8&&Number.isFinite(cores)&&cores>=2?'standard':'low';} // high only manual: deviceMemory is generally capped at 8.

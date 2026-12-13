@@ -16,5 +16,6 @@ PASS benchmark cancellation
 PASS compact CSS at 390/768/1366px, no horizontal overflow
 PASS both roles: local timestamps, ISO metadata, 6px at 3 widths, no LLM history pollution
 PASS timestamped copy success/fallback, replay unchanged, timestamp reset (mock clipboard/TTS)
-PASS six-pair shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)
+PASS extended shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)
+PASS one-click 30-turn diagnostic, checkpoint and automatic JSON, 4 correct recall/0 calls, ordinary conversation unchanged (mock LLM)
 PASS no page errors

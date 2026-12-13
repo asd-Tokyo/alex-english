@@ -6,9 +6,9 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.3">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.4">','<style>'+ (p/'style.css').read_text()+'</style>'))
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
- mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','advanced-dialogue.js','conversation-memory.js','dialogue-engine.js','rag-core.js','source-reader.js','sources.js','diagnostics.js','app.js']}
+ mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','dialogue-engine.js','rag-core.js','source-reader.js','sources.js','diagnostics.js','app.js']}
  mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});manager={getModels:async()=>[]};lib={Wllama:class{async loadModel(source,opts){window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
  page.evaluate('''async mods=>{const urls={};for(const [name,raw] of Object.entries(mods)){const code=raw.replace(/from ['"]\\.\\/([^?'"\\s]+)(?:\\?[^'"]*)?['"]/g,(_,n)=>'from '+JSON.stringify(urls[n]));urls[name]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}await import(urls['app.js']);}''',mods)
  page.evaluate("installFake('lite');document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange()")
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
  print('PASS actual send: selected topic, 0-call routes, failure rejection, persistent A1 cap, slower TTS')
  page.evaluate("document.querySelector('#rate').value='0.9';document.querySelector('#rate').oninput();resetTest();document.querySelector('#level').value='A2'")
  send('I like ramen.','Nice! I love ramen. Do you like miso ramen?');send('Yes.','Great! I like miso ramen. Do you eat it at home?')
- ans=send('Yes.','Nice! I eat ramen at home.');assert 'No follow-up question' in page.evaluate('calls.at(-1).messages[0].content');assert '?' not in ans and len(ans.split())>4
+ ans=send('Yes.','Nice! I eat ramen at home.');assert 'No follow-up question' in page.evaluate('calls.at(-1).messages.at(-1).content');assert '?' not in ans and len(ans.split())>4
  print('PASS A2 question streak and dynamic prompt')
  page.evaluate("resetTest();document.querySelector('#topic').value='Food';document.querySelector('#level').value='A1'")
  rows=[('hellp','Oh, I see. What food do you like?'),('ramne','Oh, I see. Do you like ramen?'),('yes, spicy','Oh, I see. Do you like miso ramen?'),('yes','Oh, I see. Do you eat it at home?'),('yes','Sorry, I am not sure.'),('Yes, i ike rame',"That's great! I'm glad you enjoy it. Do you have a favorite type of ramen?"),('I like miso type',"That's interesting! Do you have any other favorite types of ramen?")]
@@ -55,7 +55,7 @@ with sync_playwright() as pw:
  for j,text in enumerate(['I like cheap ramen.','The atmosphere matters more to me.','Coffee shops give me time to relax.','I value a memorable experience.','Price also matters to some people.']):
   answer=send(text,'Nice!');opts=page.evaluate('calls.at(-1)');assert opts['max_tokens']==128
   assert len(answer.split())<=45 and answer.count('?')<=1
-  if j==4:assert 'I like cheap ramen' in opts['messages'][0]['content'];assert '"retained":4' in page.locator('#dialogueTrace').text_content()
+  if j==4:assert 'I like cheap ramen' in ' '.join(m['content'] for m in opts['messages']);assert '"retained":4' in page.locator('#dialogueTrace').text_content()
  page.evaluate("resetTest();document.querySelector('#level').value='C1'")
  for j,text in enumerate(['I still use an old digital camera.','New cameras are not always better.','Limitations make creative choices interesting.','Learning English takes effort.','The process matters as much as the result.']):
   answer=send(text,'Nice!');assert f'"phase":{j+1}' in page.locator('#dialogueTrace').text_content();assert len(answer.split())<=60
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
  # Exercise actual application loader with mocked model engine and tiny file of expected name.
  page.evaluate("mockLoader();document.querySelector('#ragMode').value='free';document.querySelector('#ragMode').onchange();document.querySelector('input[value=lite]').checked=true")
  page.locator('#file').set_input_files({'name':'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf','mimeType':'application/octet-stream','buffer':b'test'})
- for profile,ctx,batch,normal,support in [('low',1024,32,88,112),('standard',2048,64,128,192),('high',4096,128,128,192)]:
+ for profile,ctx,batch,normal,support in [('low',1024,32,88,112),('standard',4096,64,128,192),('high',4096,128,128,192)]:
   page.evaluate('''async profile=>{document.querySelector('#profile').value=profile;document.querySelector('#profile').onchange();await testLoad('local')}''',profile)
   o=page.evaluate('loadedOptions');assert (o['n_ctx'],o['n_batch'],o['n_threads'],o['n_gpu_layers'])==(ctx,batch,1,0),o
   assert page.evaluate('getConfig().profile.context')==ctx
@@ -149,12 +149,29 @@ with sync_playwright() as pw:
  page.evaluate("resetTest();document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange();document.querySelector('#topic').value='Food';document.querySelector('#level').value='A1';installFake('lite');window.calls=[]")
  for u in ['hi','misoramen','ramen','Eggs','At home','Rice']:
   send(u,'Sorry, I am not sure.')
- mem=page.evaluate('getState().dialogueState.memory');assert len(mem['turns'])==6 and mem['facts']['ramen-type']['value']=='miso ramen',mem
+ mem=page.evaluate('getState().dialogueState.memory');assert len(mem['turns'])>=6 and mem['facts']['ramen-type']['value']=='miso ramen',mem
  n=page.evaluate('calls.length');page.evaluate("document.querySelector('#level').value='B1'")
  ans=send('What did I say about ramen?','not used');assert 'miso ramen' in ans and page.evaluate('calls.length')==n,ans
  page.evaluate("document.querySelector('#level').value='C1'");assert 'miso ramen' in send('What did I say about ramen?','not used')
- assert page.evaluate('getState().dialogueState.memory.turns.length')==6
- assert '記憶: 6/6往復' in page.locator('#dialogueTrace').text_content()
+ assert page.evaluate('getState().dialogueState.memory.turns.length')>=6
+ assert '/最大40往復' in page.locator('#dialogueTrace').text_content()
  page.evaluate('resetTest()');assert page.evaluate('getState().dialogueState.memory.turns.length')==0
- print('PASS six-pair shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)')
+ print('PASS extended shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)')
+ # 30-turn real app adapter diagnostic, mocked inference. Verify automatic save and state isolation.
+ page.evaluate("installFake('lite');activeBefore=JSON.stringify(getState().dialogueState);before=JSON.stringify(getState().transcriptEntries);window.nextAnswer='Books are interesting.'")
+ page.evaluate("Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:()=>null,setItem:(k,v)=>{window.checkpoint=JSON.parse(v)}}})")
+ with page.expect_download(timeout=30000) as download:
+  page.evaluate("document.querySelector('#diagLongAuto').click()")
+ d=download.value
+ import json
+ data=json.loads(Path(d.path()).read_text());assert data['status']=='complete' and len(data['records'])==30 and not data['errors'],data.get('errors')
+ assert data['records'][24]['reply']=='Your first concert was in Osaka.'
+ assert data['records'][25]['reply']=='You went to Lisbon last spring.'
+ assert data['records'][26]['reply']=="You don't like coffee."
+ assert data['records'][27]['reply']=='Your violin belonged to a retired teacher.'
+ assert all(data['records'][i]['trace']['calls']==0 for i in [24,25,26,27])
+ assert page.evaluate("JSON.stringify(getState().dialogueState)===activeBefore && JSON.stringify(getState().transcriptEntries)===before")
+ assert page.evaluate('checkpoint.records.length')==30
+ assert page.evaluate('calls.some(c=>c.cache_prompt===true)')
+ print('PASS one-click 30-turn diagnostic, checkpoint and automatic JSON, 4 correct recall/0 calls, ordinary conversation unchanged (mock LLM)')
  assert not errors,errors;print('PASS no page errors');b.close()

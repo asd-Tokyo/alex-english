@@ -1,0 +1,39 @@
+cache identical-cold Where did I travel last spring? | I traveled to Lisbon. | repair
+cache identical-warm Where did I travel last spring? | I traveled to Lisbon. | repair
+cache second-cold Where was my first concert? | My first concert was in Osaka. | repair
+cache second-warm Where was my first concert? | My first concert was in Osaka. | repair
+cache changed-suffix-warm Where did I travel last spring? | I traveled to Lisbon. | repair
+cache changed-suffix-cold Where did I travel last spring? | I traveled to Lisbon. | repair
+roles roles Where did I travel last spring? | I traveled to Lisbon. | repair
+roles explicit Where did I travel last spring? | I went to Lisbon last spring. | repair
+roles relations Where did I travel last spring? | I went to Lisbon last spring. | repair
+roles relations Where was my first concert? | The first concert I attended was in Vancouver. | unverified
+roles explicit Where was my first concert? | My first concert was in Vancouver. | unverified
+roles roles Where was my first concert? | My first concert was in Osaka. | repair
+roles roles Where was your first concert? | My first concert was in Vancouver. | supported
+roles explicit Where was your first concert? | Your first concert was in Vancouver. | repair
+roles relations Where was your first concert? | The first concert you attended was in Vancouver. | repair
+roles relations What hobby did your father introduce you to? | A15: Some people prefer taking the train. | unverified
+roles explicit What hobby did your father introduce you to? | A hobby that my father introduced me to was photography. | supported
+roles roles What hobby did your father introduce you to? | My father introduced me to photography. | supported
+handoff resident Where was my first concert? | U16: my first concert was in Vancouver.
+A16: my first concert was in Vancouver. | unverified
+handoff release-reload Where was my first concert? | U16: my first concert was in Vancouver.
+A16: my first concert was in Vancouver. | unverified
+handoff release-reload Who owned my violin before me? | The instrument belonged to a retired teacher. | supported
+handoff resident Who owned my violin before me? | The instrument belonged to a retired teacher. | supported
+negative  I dislike coffee. | OPPOSITE | repair
+negative  I dislike coffee. | OPPOSITE | supported
+negative  My friend dislikes coffee. | OPPOSITE | unverified
+negative  I am not afraid of flying. | OPPOSITE | repair
+negative  I am not afraid of flying. | SAME | supported
+negative  I went to Lisbon last spring. | SAME | repair
+negative  I went to Lisbon last spring. | SAME | supported
+negative  Sora is older than Umi. | OPPOSITE | repair
+negative  Sora is older than Umi. | OPPOSITE | supported
+negative  Umi cannot hear well. | OPPOSITE | repair
+negative  My father gave a camera to me. | OPPOSITE | repair
+negative  If I liked coffee, I would buy it. | OPPOSITE | unverified
+{"cache repair":6,"roles repair":6,"roles unverified":3,"roles supported":3,"handoff unverified":2,"handoff supported":2,"negative repair":6,"negative supported":4,"negative unverified":2}
+Recall candidates: valid accepted 5 invalid not supported 17
+34 replay cases passed

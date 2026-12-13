@@ -1,9 +1,10 @@
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.3';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.3';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.3';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.3';
-import {initDiagnostics} from './diagnostics.js?v=0.3.3';
-import {initSources,formatRefs} from './sources.js?v=0.3.3';
+import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.4';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.4';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.4';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.4';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.4';
+import {initDiagnostics} from './diagnostics.js?v=0.3.4';
+import {initSources,formatRefs} from './sources.js?v=0.3.4';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -55,7 +56,7 @@ function controls(){
  $('live').setAttribute('aria-pressed',String(live));
  for(const id of ['lang','allowCloud','installSpeech','checkSpeech','autoSend'])$(id).disabled=!audio||live||preparing||!!recognition;
  $('allowCloud').disabled=!audio||$('lang').value==='auto'||live||preparing||!!recognition; $('installSpeech').disabled=!audio||busy||live||preparing||!!recognition||tts; $('voicePreview').disabled=!audio||busy||preparing||!!recognition||live; $('voiceSelect').disabled=!audio||tts||busy||preparing||!!recognition||live;
- $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
+ $('diagLongAuto').disabled=locked; $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
  $('voiceMode').textContent=!audio?'文字モード':live?'連続会話：ON（交互通話）': '連続会話：OFF';
 }
 function updateProfile(){const p=requestedProfile(),d=device(),n=threadCount(p,$('threads').value,d);$('profileBadge').textContent='・'+p.label;$('profileInfo').textContent=`${p.label} / RAM ${Number.isFinite(d.memory)?'約'+d.memory+'GB（参考値）':'不明'} / ctx ${p.context} / batch ${p.batch} / ${n}スレッド / 生成上限 ${p.normal}/${p.support} tokens（B2/C1自由会話 ${p.key==='low'?'128/128':'160/192'}） / 資料 ${p.evidence}B${p.key==='low'&&['standard','standardCompact'].includes(selected())?' / 4GB級端末ではLiteを先に検証してください。':''}`;$('activeProfile').textContent=activeConfig?`稼働中：${activeConfig.profile.label} / ctx ${activeConfig.profile.context} / batch ${activeConfig.profile.batch} / ${activeConfig.threads}スレッド${activeConfig.profile.key!==p.key||activeConfig.requestedThreads!==$('threads').value||activeConfig.backend!==$('backend').value?'（設定変更は次回起動時）':''}`:'稼働中の設定：なし';}
@@ -103,24 +104,33 @@ function visibleAnswer(raw,key){
 }
 // Shared adapter used by both the actual chat and the real-model diagnostic.
 async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
- const profile=activeConfig?.profile||requestedProfile();let tokens=0,tokenKnown=true;
+ const profile=activeConfig?.profile||requestedProfile();let tokens=0,tokenKnown=true;const inference=[];
  const result=await runTurn(state,{input,mode,level,topic,rag:ctx?.mode||'',last,prior},async (plan,attempt)=>{
   const previous=ctx&&last&&(ctx.continued||mode==='help')&&mode!=='start'?'\nPrevious reply (context only, not evidence): '+inert(last.slice(0,profile.previous)):'';
   const user=ctx?String(ctx.text||'')+previous:(mode==='help'||plan.intent==='help')&&last?`Previous Alex reply: ${inert(last.slice(0,profile.previous))}\nLearner: ${input}`:plan.input;
-  const budget=plan.slot?Math.min(profile.history,360):profile.history;
-  const recent=ctx||plan.advanced||plan.memoryContext?[]:boundedHistory(prior.slice(-profile.pairs*2),budget);
-  const options=chatOptions(current,plan.instruction,recent,user);
-  const res=await engine.createChatCompletion({...options,max_tokens:Math.min(plan.tokens,plan.advanced?(profile.key==='low'?128:192):plan.support?profile.support:(['B2','C1'].includes(plan.level)?(profile.key==='low'?128:224):profile.normal)),temperature:attempt?0.15:0.4,top_p:0.9,stream:false,abortSignal:signal});
+  const max=Math.min(plan.tokens,plan.advanced?(profile.key==='low'?128:192):plan.support?profile.support:(['B2','C1'].includes(plan.level)?(profile.key==='low'?128:224):profile.normal));
+  // Reference modes and language help keep their dedicated prompt and never consume free-chat history.
+  const free=!ctx&&!plan.rag&&!plan.support&&mode==='normal';
+  let windowInfo=null,options;
+  if(free){const tail=`Current task (not part of history):\n${plan.instruction}\nLearner says: ${user}`;windowInfo=chooseContext(plan.state.memory.turns,plan.instruction,user,{context:profile.context,maxTokens:max,floor:plan.state.memory.promptFloor||0});
+   if(windowInfo.overflow){inference.push({skipped:'estimated context overflow',...windowInfo,messages:undefined});return '';}
+   plan.state.memory.promptFloor=windowInfo.floor;
+   options=chatOptions(current,FIXED_PROMPT,windowInfo.messages,tail);
+  }else{const budget=plan.slot?Math.min(profile.history,360):profile.history;const recent=ctx||plan.advanced||plan.memoryContext?[]:boundedHistory(prior.slice(-profile.pairs*2),budget);options=chatOptions(current,plan.instruction,recent,user);}
+  const t=performance.now();let res;
+  try{res=await engine.createChatCompletion({...options,max_tokens:max,temperature:attempt?0.15:0.4,top_p:0.9,cache_prompt:free,stream:false,abortSignal:signal});}
+  catch(e){if(signal?.aborted||!free||!/context|kv.cache.full|too many tokens|prompt.*(?:long|large)/i.test(String(e.message||e)+' '+String(e.type||'')))throw e;inference.push({error:'context limit',included:windowInfo.included,estimate:windowInfo.estimate});return '';}
+  inference.push({included:windowInfo?.included??0,stored:windowInfo?.stored??0,estimate:windowInfo?.estimate??null,promptTokens:res.usage?.prompt_tokens??null,cachedTokens:res.usage?.prompt_tokens_details?.cached_tokens??res.timings?.cache_n??null,completionTokens:res.usage?.completion_tokens??null,seconds:(performance.now()-t)/1000,cacheRequested:free});
   if(typeof res.usage?.completion_tokens==='number')tokens+=res.usage.completion_tokens;else tokenKnown=false;
   return visibleAnswer(res.choices?.[0]?.message?.content,current);
- },{signal});return {...result,tokens:tokenKnown?tokens:null};
+ },{signal});result.trace.inference=inference;return {...result,tokens:tokenKnown?tokens:null};
 }
-function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n${trace.discourse?'談話: '+JSON.stringify(trace.discourse)+'\n':''}記憶: ${trace.memory?.retained??0}/6往復 / ${trace.memory?.known?.join(', ')||'—'}\n質問枠: ${trace.question||'なし'} / ${trace.questionType||'—'} / 展開: ${trace.branch||'—'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
+function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n${trace.discourse?'談話: '+JSON.stringify(trace.discourse)+'\n':''}記憶: ${trace.memory?.retained??0}/最大40往復 / ${trace.memory?.known?.join(', ')||'—'}\n意味監査: ${JSON.stringify(trace.semantic??null)} / 対話行為: ${trace.acts?.join(',')||'—'} / 記憶根拠: ${trace.recallSource||'—'}\n推論計測: ${JSON.stringify(trace.inference||[])}\n質問枠: ${trace.question||'なし'} / ${trace.questionType||'—'} / 展開: ${trace.branch||'—'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
 async function send(text,mode='normal'){
  text=text.trim().slice(0,240);if(!ready||busy||recognition||preparing||!text)return;
  clearLiveTimer();stopTTS();busy=true;controller=new AbortController();controls();bubble('user',text);
  try{
- const profile=activeConfig?.profile||requestedProfile();const recent=history.slice(-(sourceManager.mode()==='free'?Math.max(6,profile.pairs):profile.pairs)*2);
+ const profile=activeConfig?.profile||requestedProfile();const recent=history.slice(-(sourceManager.mode()==='free'?Math.max(20,profile.pairs):profile.pairs)*2);
  // Meta-requests do not depend on RAG retrieval. Vocabulary in a reference is still handled via the reference.
  const intent=classify(text,lastAnswer,mode);const ragMode=sourceManager.mode();
  const bypass=['simpler','slower','repeat'].includes(intent.id);const ctx=bypass?null:sourceManager.context(text,intent.id==='help'?'help':mode);
@@ -131,12 +141,12 @@ async function send(text,mode='normal'){
  if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
  const answer=result.text;dialogueState=result.state;if(result.trace.intent==='slower'){const rate=Math.max(.5,Math.round((Number($('rate').value)-.10)*100)/100);$('rate').value=String(rate);updateRate();}remember(text,answer);lastAnswer=answer;bubble('assistant',answer,result.trace.intent==='repeat'?(transcriptEntries.slice(0,-1).reverse().find(x=>x.role==='assistant')?.refs||[]):ctx?.refs||[]);showTrace(result.trace);
  const sec=(performance.now()-t)/1000,n=result.tokens;
- $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒 / LLM ${result.trace.calls}回${typeof n==='number'?` / ${n} tokens`:''} / ${result.trace.intent}${result.trace.fallback?' / 代替応答':''}`;
+ $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒 / LLM ${result.trace.calls}回${typeof n==='number'?` / ${n} tokens`:''} / ${result.trace.intent}${result.trace.inference?.length?' / 入力 '+(result.trace.inference.at(-1).promptTokens??'不明')+'・再利用 '+(result.trace.inference.at(-1).cachedTokens??'不明')+' tokens':''}${result.trace.fallback?' / 代替応答':''}`;
  setStatus('会話できます。');if(voiceMode())speak(answer);
  }catch(e){console.error(e);setStatus(controller.signal.aborted?'生成を停止しました。':'生成エラー：'+(e.message||e),!controller.signal.aborted);pauseLive();}
  finally{controller=null;busy=false;controls();scheduleLive();}
 }
-function remember(user,answer){history.push({role:'user',content:user},{role:'assistant',content:answer});history=history.slice(-20);}
+function remember(user,answer){history.push({role:'user',content:user},{role:'assistant',content:answer});history=history.slice(-80);}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const voiceSupported=()=>$('lang').value==='auto'?!!(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder&&window.AudioContext&&window.Worker):!!SR;
 function refreshVoices(){const select=$('voiceSelect'),prev=select.value;select.replaceChildren();const add=(value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;select.append(o);};add('','自動選択（端末内）');for(const v of window.speechSynthesis?.getVoices()||[])if(v.localService&&/^en/i.test(v.lang))add(v.voiceURI,`${v.name} (${v.lang})`);if([...select.options].some(o=>o.value===prev))select.value=prev;}
@@ -178,7 +188,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.3',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.4',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -284,6 +294,25 @@ $('chatMode').onchange=()=>{if(!voiceMode()){pauseLive();if(recognition||prepari
 document.querySelectorAll('input[name=model]').forEach(x=>x.addEventListener('change',()=>{controls();}));$('acceptGemma').onchange=controls;
 updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();cancelMic();stopTTS();controller?.abort();closeASR();});env();controls();
 
+// Fixed synthetic turns: real app adapter, no learner transcript or personal data. One click.
+let longReport=null;
+function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.4-long-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+$('diagLongSave').onclick=saveLongReport;
+$('diagLongAuto').onclick=async()=>{if(busy||preparing||recognition||tts||live)return;
+ const inputs=['My first concert was in Osaka.','I went to Lisbon last spring.','I dislike coffee.','I like miso ramen.','I put eggs on ramen.','I eat ramen at home.','I like science fiction movies.','I watched a movie yesterday.','I like music.','I enjoy reading books.','I collect stamps.','I like hiking.','I am learning to play the violin.','I bought the violin second-hand.','The instrument belonged to a retired teacher.','I like old cameras.','New cameras are not always better.','Limitations make photography interesting.','Learning English takes effort.','The process matters as much as the result.','I disagree. Convenience matters to me.','I like quiet places.','I enjoy drawing.','I play games at home.','Where was my first concert?','Where did I travel last spring?','Do I like coffee?','Who owned my violin before me?','What did I say about ramen?','I enjoy reading books.'];
+ longReport={version:'0.3.4',started:new Date().toISOString(),status:'starting',planned:inputs.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ const checkpoint=()=>{try{localStorage.setItem('alex-v034-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
+ try{if(!ready){$('diagLongStatus').textContent='保存済みモデルを起動中…';await load('cached');if(!ready)throw Error($('status').textContent);}
+ busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};
+ try{wake=await navigator.wakeLock?.request?.('screen');}catch{}let state=newState(),prior=[],last='';
+ for(const [i,input] of inputs.entries()){if(signal.aborted)throw new DOMException('Stopped','AbortError');const level=i<6?'A1':i<12?'A2':i<15?'B1':i<18?'B2':i<24?'C1':'B1';$('diagLongStatus').textContent=`${i+1}/${inputs.length} 実測中`;const t=performance.now();
+ try{const r=await runDialogue(input,'normal',null,state,level,'Free talk',prior,last,signal);if(signal.aborted)throw new DOMException('Stopped','AbortError');state=r.state;last=r.text;prior.push({role:'user',content:input},{role:'assistant',content:last});longReport.records.push({turn:i+1,level,input,reply:last,stored:state.memory.turns.length,seconds:(performance.now()-t)/1000,trace:r.trace});}
+ catch(e){if(signal.aborted)throw e;longReport.errors.push({turn:i+1,error:String(e.message||e)});}checkpoint();}
+ longReport.status=longReport.errors.length?'complete-with-errors':'complete';
+ }catch(e){longReport.status=controller?.signal.aborted?'stopped':'error';longReport.errors.push({error:String(e.message||e)});}finally{longReport.finished=new Date().toISOString();checkpoint();if(wake)try{await wake.release();}catch{}busy=false;controller=null;controls();$('diagLongStatus').textContent=`${longReport.status}: ${longReport.records.length}/${inputs.length} 件（JSON保存）`;saveLongReport();}
+};
+try{const stored=localStorage.getItem('alex-v034-synthetic-long-report');if(stored){longReport=JSON.parse(stored);$('diagLongSave').disabled=false;$('diagLongStatus').textContent='前回の固定データ実測結果を再保存できます。';}}catch{}
+
 initDiagnostics({isBusy:()=>busy||preparing||!!recognition||tts||live,
  async modelTest(){if(!ready)throw Error('AIを先に起動してください。モデルの追加取得はしません。');busy=true;controller=new AbortController();controls();const t=performance.now();try{const q='When does the library open?',sources=[{id:'diagnostic',title:'Library test',chunks:makeChunks([{text:'The library opens at eight.',location:'本文'}])}],hits=retrieve(sources,q);if(!hits.length)throw Error('RAG検索結果なし');const opts=chatOptions(current,'You answer in English using only the supplied reference. Give a short answer.',[],`Reference: ${evidencePrompt(hits)}\nQuestion: ${q}`);const res=await engine.createChatCompletion({...opts,max_tokens:40,temperature:0.1,stream:false,abortSignal:controller.signal});const answer=visibleAnswer(res.choices?.[0]?.message?.content,current);if(!answer)throw Error('応答本文なし');const matched=/\beight\b|\b8(?::00)?\b/i.test(answer);return {name:'実AI・RAG '+models[current].label+' / '+(activeConfig?.profile.label||'設定不明'),state:matched?'PASS':'REVIEW',detail:answer,seconds:((performance.now()-t)/1000).toFixed(2)};}finally{busy=false;controller=null;controls();}},
  async conversationTest(report){
@@ -309,7 +338,7 @@ initDiagnostics({isBusy:()=>busy||preparing||!!recognition||tts||live,
  async dynamicTest(report){
  if(!ready)throw Error('AIを先に起動してください。');busy=true;controller=new AbortController();controls();const signal=controller.signal;
  let total=0,calls=0,fallbacks=0,slots=0,modelSlots=0;const groups=[{level:'A1',topic:'Food',inputs:['hi','lets speak','ramen','delightful?','I like seven eleven ramen','you speek very difficurt','I like sushi','昨日、友達と映画を見た。','What food do you like?','Math is difficult.']},{level:'A2',topic:'Movies',inputs:['I like movies.','I watched a movie yesterday.','What movies do you like?']},{level:'B1',topic:'Music',inputs:['I love music.','Music helps me relax.','I disagree with you.']},{level:'B2',topic:'Food',inputs:['I like cheap ramen.','The atmosphere matters more to me.','I disagree. Price is important.','Coffee shops are a good example.','Anyway, let us talk about cameras.']},{level:'C1',topic:'Free talk',inputs:['I still use an old camera.','New cameras are not always better.','Limitations make creative choices interesting.','Learning English takes effort.','The process matters as much as the result.','What food do you like?']},{level:'A1',topic:'Food',inputs:['hi','misoramen','ramen',"I said, miso ramen. don't you remember?",'Eggs','At home',{input:'What did I say about ramen?',level:'B1'},{input:'What did I say about ramen?',level:'C1'}]},{level:'A1',topic:'Food',inputs:['hellp','ramne','yes, spicy','yes','yes',{input:'Yes, i ike rame',level:'B1'},{input:'I like miso type',level:'B1'}]}];
- try{for(const group of groups){let state=newState(),prior=[],last='';for(const item of group.inputs){const input=typeof item==='string'?item:item.input,level=typeof item==='string'?group.level:item.level;if(signal.aborted)throw new DOMException('Stopped','AbortError');const t=performance.now();const r=await runDialogue(input,'normal',null,state,level,group.topic,prior,last,signal);state=r.state;last=r.text;total++;calls+=r.trace.calls;fallbacks+=Number(r.trace.fallback);if(r.trace.frame.includes('optional LLM statement')||r.trace.frame.includes('new angle')||r.trace.frame.includes('discourse')){slots++;modelSlots+=Number(r.trace.slotSource==='model');}prior.push({role:'user',content:input},{role:'assistant',content:last});report({name:`動的フレーム / ${models[current].label} / ${level} / ${r.trace.intent}`,state:'REVIEW',detail:`入力: ${input}\n話題: ${r.trace.topic} / ${r.trace.frame}${r.trace.discourse?" / 談話: "+JSON.stringify(r.trace.discourse):""} / 記憶=${r.trace.memory?.retained??0}/6 / 既知=${r.trace.memory?.known?.join(', ')||'—'} / 質問=${r.trace.questionType} / 展開=${r.trace.branch||'—'} / LLM ${r.trace.calls}回 / 代替=${r.trace.fallback} / 一文の出所=${r.trace.slotSource}\n指示: ${r.trace.prompt||'JS処理'}\n${r.trace.attempts.map(a=>`生出力: ${a.raw||'（空）'} / 検査: ${a.issues.join(', ')||'通過'}`).join('\n')}\n最終: ${r.text}`,seconds:((performance.now()-t)/1000).toFixed(2)});}}report({name:'動的制御の集計',state:'REVIEW',detail:`${total}発話 / LLM ${calls}回 / 代替 ${fallbacks}回 / 通常フレームのLLM内容採用 ${modelSlots}/${slots}（品質は目視評価）`});}finally{busy=false;controller=null;controls();}
+ try{for(const group of groups){let state=newState(),prior=[],last='';for(const item of group.inputs){const input=typeof item==='string'?item:item.input,level=typeof item==='string'?group.level:item.level;if(signal.aborted)throw new DOMException('Stopped','AbortError');const t=performance.now();const r=await runDialogue(input,'normal',null,state,level,group.topic,prior,last,signal);state=r.state;last=r.text;total++;calls+=r.trace.calls;fallbacks+=Number(r.trace.fallback);if(r.trace.frame.includes('optional LLM statement')||r.trace.frame.includes('new angle')||r.trace.frame.includes('discourse')){slots++;modelSlots+=Number(r.trace.slotSource==='model');}prior.push({role:'user',content:input},{role:'assistant',content:last});report({name:`動的フレーム / ${models[current].label} / ${level} / ${r.trace.intent}`,state:'REVIEW',detail:`入力: ${input}\n話題: ${r.trace.topic} / ${r.trace.frame}${r.trace.discourse?" / 談話: "+JSON.stringify(r.trace.discourse):""} / 記憶=${r.trace.memory?.retained??0}/40 / 既知=${r.trace.memory?.known?.join(', ')||'—'} / 質問=${r.trace.questionType} / 展開=${r.trace.branch||'—'} / LLM ${r.trace.calls}回 / 代替=${r.trace.fallback} / 一文の出所=${r.trace.slotSource}\n指示: ${r.trace.prompt||'JS処理'}\n${r.trace.attempts.map(a=>`生出力: ${a.raw||'（空）'} / 検査: ${a.issues.join(', ')||'通過'}`).join('\n')}\n最終: ${r.text}`,seconds:((performance.now()-t)/1000).toFixed(2)});}}report({name:'動的制御の集計',state:'REVIEW',detail:`${total}発話 / LLM ${calls}回 / 代替 ${fallbacks}回 / 通常フレームのLLM内容採用 ${modelSlots}/${slots}（品質は目視評価）`});}finally{busy=false;controller=null;controls();}
  },
  async asrTest(file){if(!asrReady)throw Error('先に音声モードの日英自動で「音声認識を準備」を実行してください。');if(file.size>5*1024*1024)throw Error('5MB以内の短いテスト音声を選択してください。');busy=true;controls();let ctx;try{ctx=new AudioContext();const decoded=await ctx.decodeAudioData(await file.arrayBuffer());if(decoded.duration>20||decoded.duration<.25)throw Error('0.25～20秒の音声を選択してください。');const offline=new OfflineAudioContext(1,Math.round(decoded.duration*16000),16000);const src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start();const audio=(await offline.startRendering()).getChannelData(0);const t=performance.now();const res=await callASR('transcribe',{audio},[audio.buffer]);return {name:'実Whisper文字起こし',state:res.text?.trim()?'REVIEW':'FAIL',detail:res.text?.trim()||'空の応答',seconds:((performance.now()-t)/1000).toFixed(2)};}finally{if(ctx)await ctx.close().catch(()=>{});busy=false;controls();}}
 });

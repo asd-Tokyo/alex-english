@@ -8,7 +8,7 @@ const quote=s=>JSON.stringify(clip(s,180));
 export const explicitShift=s=>/^(?:anyway|by the way|changing (?:the )?subject|(?:let['’]s|let us|can we|could we) (?:talk about|discuss|change)|i want to talk about|new topic)\b|^(?:話題を変|別の話|ところで)/i.test(s.trim());
 export const recallRequest=s=>/\b(?:don['’]?t you remember|do you remember|can you remember|what did i (?:say|tell you)|i (?:already|just) (?:said|told you)|i said,|you (?:forgot|already asked)|what (?:food|kind of ramen|movies|music|games|subject) do i like|what is my favou?rite (?:food|ramen|movie|music|game|subject))\b|(?:覚えて(?:る|いない|ますか)|さっき言った|もう言った)/i.test(s);
 export function normalizeMemoryInput(s){return String(s).replace(/\b(miso|shio|shoyu|tonkotsu|spicy)ramen\b/gi,'$1 ramen').replace(/\bramne\b/gi,'ramen');}
-export function newMemory(){return {turns:[],facts:{},pending:null,serial:0,scope:'',focus:'',lastContent:''};}
+export function newMemory(){return {turns:[],facts:{},pending:null,serial:0,nextTurn:0,promptFloor:0,scope:'',focus:'',lastContent:''};}
 export function copyMemory(m){return m?JSON.parse(JSON.stringify(m)):newMemory();}
 const questionSlots={
  'What food do you like?':'food','What kind of ramen do you like?':'ramen-type','What do you put on ramen?':'ramen-topping','Where do you eat ramen?':'ramen-place','What do you eat with ramen?':'ramen-side','What do you like about miso ramen?':'ramen-taste','What do you put in your soup?':'ramen-cooking','What kind of sushi do you like?':'sushi-type','What do you put on pizza?':'pizza-type','What food do you make at home?':'food-home','What food do you want to try?':'food-new','What do you like to drink?':'food-drink','What do you eat with your friends?':'food-with','What other food do you like?':'food-other','What movies do you like?':'movie-kind','What movie did you see?':'movie-past','Who is your favorite character?':'movie-character','Where do you watch movies?':'movie-place','What happens in the movie?':'movie-story','What movie do you want to see?':'movie-next','What music do you like?':'music-kind','What song did you sing?':'music-karaoke','What song do you like?':'music-song','When do you listen to music?':'music-time','What music do you want to play?':'music-play','Who do you listen to?':'music-other','What games do you like?':'game-kind','Who do you play with?':'game-friends','What do you do in the game?':'game-action','When do you play games?':'game-time','What game do you want to play?':'game-next','What subject do you like?':'school-subject','What do you do after school?':'school-after','How do you study?':'school-study','What do you do with friends?':'school-friends','What do you want to learn?':'school-new'};
@@ -65,7 +65,7 @@ export function observeMemory(m,input,intent,topic){
 }
 export function knownBranch(m,id,topic){const f=m?.facts?.[id];return !!f&&f.scope===topic&&(f.polarity==='positive'||id==='ramen-type');}
 export function focusFromMemory(m,topic){if(topic!=='Food')return '';const f=m.facts.food; if(f?.scope===topic&&f.polarity==='positive'){if(/\bramen\b/i.test(f.value))return 'ramen';if(/\bsushi\b/i.test(f.value))return 'sushi';if(/\bpizza\b/i.test(f.value))return 'pizza';}return '';}
-export function applyRecallCorrection(m,input,topic){const match=norm(normalizeMemoryInput(input)).match(/\bi (?:already |just )?said[, ]+(?:i (?:like|love) )?((?:miso|shio|shoyu|tonkotsu|spicy) ramen)\b/);if(!match||topic!=='Food'||!/ramen[.!?, ]*(?:(?:don['’]?t|do|can) you remember[?!., ]*|$)/i.test(norm(input)))return '';const value=match[1],old=m.facts['ramen-type'];if(old?.polarity==='positive'&&old.value.replace(/\s+ramen$/,'')===value.replace(/\s+ramen$/,''))return '';m.serial++;set(m,'food',value,input,'positive',topic);set(m,'ramen-type',value,input,'positive',topic);return 'Sorry! '+value.charAt(0).toUpperCase()+value.slice(1)+'. I understand now.';}
+export function applyRecallCorrection(m,input,topic){const match=norm(normalizeMemoryInput(input)).match(/\bi (?:already |just )?said[, ]+(?:i (?:like|love) )?((?:miso|shio|shoyu|tonkotsu|spicy) ramen)\b/);if(!match||topic!=='Food'||!/ramen[.!?, ]*(?:(?:don['’]?t|do|can) you remember[?!., ]*|$)/i.test(norm(input)))return '';const value=match[1],old=m.facts['ramen-type'];if(old&&old.value.replace(/\s+ramen$/,'')===value.replace(/\s+ramen$/,''))return '';if(old?.polarity==='negative')return 'Sorry! You said '+value+'.';m.serial++;set(m,'food',value,input,'positive',topic);set(m,'ramen-type',value,input,'positive',topic);return 'Sorry! '+value.charAt(0).toUpperCase()+value.slice(1)+'. I understand now.';}
 export function recallText(m,input,level){
  const s=norm(input), f=Object.entries(m.facts).filter(([,v])=>v.scope===m.scope).sort((a,b)=>b[1].serial-a[1].serial);let hit;
  if(/\bramen\b|\bmiso\b|\bshio\b/.test(s))hit=f.find(([id,v])=>id==='ramen-type')||f.find(([id,v])=>id==='food'&&/\bramen\b/i.test(v.value));
@@ -79,14 +79,14 @@ export function recallText(m,input,level){
  return '';
 }
 export function finishMemory(m,p,text){
- m.turns.push({user:clip(p.original??p.input,1200),alex:clip(text,1200),intent:p.intent,topic:p.memoryTopic||p.topic,level:p.level});m.turns=m.turns.slice(-6);
+ m.nextTurn=(m.nextTurn||0)+1;m.turns.push({id:m.nextTurn,user:clip(p.original??p.input,1200),alex:clip(text,1200),intent:p.intent,topic:p.memoryTopic||p.topic,level:p.level});if(m.turns.length>40)m.turns=m.turns.slice(5);
  const scope=p.memoryTopic||p.topic;const q=String(text).match(/[^.!?\n]*\?/g)?.at(-1)?.trim()||'';
  if(!['repeat','slower','simpler','help','vocabulary','recall','correction','expression'].includes(p.intent))m.pending=q?{question:q,id:questionSlots[q]||'',scope}:null;
  return m;
 }
 const bytes=s=>new TextEncoder().encode(s).length;
 function utf8clip(s,n){let out='';for(const c of String(s)){if(bytes(out+c)>n)break;out+=c;}return out;}
-// 6 raw exchanges stay in JS. Only a small evidence packet goes to inference; no additional LLM call.
+// Up to 40 raw exchanges stay in JS. The short packet is supplemental; raw context is budgeted separately.
 export function memoryPacket(m,{budget=480,advanced=false,level='A1'}={}){
  const facts=Object.entries(m.facts).filter(([,v])=>v.scope===m.scope).sort((a,b)=>b[1].serial-a[1].serial);
  let out='';const add=line=>{if(bytes(out+line+'\n')<=budget)out+=line+'\n';};

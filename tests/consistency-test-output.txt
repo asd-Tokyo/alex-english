@@ -1,0 +1,69 @@
+PASS semantic I dislike coffee. / You like coffee.
+PASS semantic I dislike coffee. / You do not like coffee.
+PASS semantic I like tea. / You dislike tea.
+PASS semantic I love ramen. / You like ramen.
+PASS semantic I dislike coffee. / Coffee is your favorite.
+PASS semantic I dislike jazz. / Jazz is your favorite.
+PASS semantic I dislike coffee. / I like coffee.
+PASS semantic My friend dislikes coffee. / You dislike coffee.
+PASS semantic If I liked coffee, I would buy it. / You like coffee.
+PASS semantic I said "I like coffee" as an example. / You like coffee.
+PASS semantic I like coffee but not tea. / You like coffee.
+PASS semantic I am not afraid of flying. / You are afraid of flying.
+PASS semantic I am not afraid of flying. / You are not afraid of flying.
+PASS semantic I am not afraid of flying, only heights. / You are afraid of heights.
+PASS semantic I am not afraid of flying, only heights. / You are not afraid of heights.
+PASS semantic Umi cannot hear well. / Umi can hear well.
+PASS semantic Umi cannot hear well. / Umi cannot hear well.
+PASS semantic Sora is older than Umi. / Umi is older than Sora.
+PASS semantic Sora is older than Umi. / Umi is younger than Sora.
+PASS semantic Sora is older than Umi. / Umi is older than Ken.
+PASS semantic My first concert was in Osaka. / Your first concert was in Vancouver.
+PASS semantic My first concert was in Osaka. / Your first concert was in Osaka.
+PASS semantic I did not go to Lisbon last spring. / You went to Lisbon last spring.
+PASS semantic I did not go to Lisbon last spring. / You went to Lisbon last summer.
+PASS semantic I went to Lisbon last spring. / You traveled to Lisbon last spring.
+PASS semantic I went to Lisbon last spring. / I traveled to Lisbon last spring.
+PASS semantic My father gave a camera to me. / Your father gave a camera to you.
+PASS semantic My father gave a camera to me. / You gave a camera to your father.
+PASS semantic I like tea. / You like coffee.
+PASS semantic I like tea. / You like tea. You are a doctor.
+PASS semantic I like tea. / Do you like tea?
+PASS semantic I dislike tea. / I see, tea is your favorite.
+PASS recall Where did I travel last spring?
+PASS recall Where was my first concert?
+PASS recall Where was your first concert?
+PASS recall What hobby did your father introduce you to?
+PASS recall Who owned my violin before me?
+PASS recall Do I like coffee?
+PASS recall Do you like coffee?
+PASS ambiguous violin ownership not invented
+PASS implicit instrument response resolves from explicit question, no false speaker mismatch
+PASS same subject content differs between learner and Alex, both are possible
+PASS I traveled is not correct response to learner recall
+PASS correct Alex fact answers wrong question
+PASS speaker-specific recall distinguishes actual question perspective
+PASS source correction supersedes earlier own statement, not other speaker
+PASS support example cannot overwrite Alex memory
+PASS strict learner assertion fails when no evidence
+PASS new fictional self-disclosure remains unverified not blocked
+PASS Alex own recall uses Alex quotation, not learner
+PASS acts are observed conservatively, not semantic confidence
+PASS context 1024 respects estimated budget
+PASS context 2048 respects estimated budget
+PASS context 4096 respects estimated budget
+PASS 4096 fits 20 short raw turns and role order
+PASS stable prefix as conversations extend
+PASS block eviction above 30 and no resurrected prefix
+PASS over-budget Japanese/long English trims whole exchanges
+PASS no fit even with no history is explicit
+PASS 40 raw cap in blocks, keeps last 20, stable IDs
+PASS actual runTurn accepts valid contribution and commits it only once
+PASS actual runTurn blocks opposite learner claim before commit
+PASS actual direct recall of 20th-oldest source, no inference
+PASS actual recall missing evidence is neutral and no inference
+PASS cancel after generation leaves old state untouched
+PASS false agreement is blocked even when Alex can have a different taste
+PASS independent opposite preference not falsely blocked
+PASS unsupported friend preference cannot be asserted as learner preference
+68 passed, 0 failed

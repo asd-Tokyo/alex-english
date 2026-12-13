@@ -1,0 +1,358 @@
+[
+  {
+    "kind": "cache",
+    "condition": "identical-cold",
+    "q": "Where did I travel last spring?",
+    "text": "I traveled to Lisbon.",
+    "containsExpected": true,
+    "seconds": 49.70140000000596,
+    "cachedTokens": 0,
+    "promptTokens": 571
+  },
+  {
+    "kind": "cache",
+    "condition": "identical-warm",
+    "q": "Where did I travel last spring?",
+    "text": "I traveled to Lisbon.",
+    "containsExpected": true,
+    "seconds": 0.8257999999821186,
+    "cachedTokens": 570,
+    "promptTokens": 571
+  },
+  {
+    "kind": "cache",
+    "condition": "second-cold",
+    "q": "Where was my first concert?",
+    "text": "My first concert was in Osaka.",
+    "containsExpected": true,
+    "seconds": 94.3875,
+    "cachedTokens": 0,
+    "promptTokens": 570
+  },
+  {
+    "kind": "cache",
+    "condition": "second-warm",
+    "q": "Where was my first concert?",
+    "text": "My first concert was in Osaka.",
+    "containsExpected": true,
+    "seconds": 2.4139000000059605,
+    "cachedTokens": 569,
+    "promptTokens": 570
+  },
+  {
+    "kind": "cache",
+    "condition": "changed-suffix-warm",
+    "q": "Where did I travel last spring?",
+    "text": "I traveled to Lisbon.",
+    "containsExpected": true,
+    "seconds": 3.924,
+    "cachedTokens": 560,
+    "promptTokens": 571
+  },
+  {
+    "kind": "cache",
+    "condition": "changed-suffix-cold",
+    "q": "Where did I travel last spring?",
+    "text": "I traveled to Lisbon.",
+    "containsExpected": true,
+    "seconds": 89.08669999998808,
+    "cachedTokens": 0,
+    "promptTokens": 571
+  },
+  {
+    "kind": "roles",
+    "mode": "roles",
+    "q": "Where did I travel last spring?",
+    "expected": "lisbon",
+    "text": "I traveled to Lisbon.",
+    "containsExpected": true,
+    "seconds": 103.758,
+    "cachedTokens": 0,
+    "promptTokens": 571
+  },
+  {
+    "kind": "roles",
+    "mode": "explicit",
+    "q": "Where did I travel last spring?",
+    "expected": "lisbon",
+    "text": "I went to Lisbon last spring.",
+    "containsExpected": true,
+    "seconds": 126.95679999998212,
+    "cachedTokens": 0,
+    "promptTokens": 618
+  },
+  {
+    "kind": "roles",
+    "mode": "relations",
+    "q": "Where did I travel last spring?",
+    "expected": "lisbon",
+    "text": "I went to Lisbon last spring.",
+    "containsExpected": true,
+    "seconds": 172.96409999999403,
+    "cachedTokens": 0,
+    "promptTokens": 999
+  },
+  {
+    "kind": "roles",
+    "mode": "relations",
+    "q": "Where was my first concert?",
+    "expected": "osaka",
+    "text": "The first concert I attended was in Vancouver.",
+    "containsExpected": false,
+    "seconds": 147.48979999998213,
+    "cachedTokens": 0,
+    "promptTokens": 998
+  },
+  {
+    "kind": "roles",
+    "mode": "explicit",
+    "q": "Where was my first concert?",
+    "expected": "osaka",
+    "text": "My first concert was in Vancouver.",
+    "containsExpected": false,
+    "seconds": 94.38569999998808,
+    "cachedTokens": 0,
+    "promptTokens": 617
+  },
+  {
+    "kind": "roles",
+    "mode": "roles",
+    "q": "Where was my first concert?",
+    "expected": "osaka",
+    "text": "My first concert was in Osaka.",
+    "containsExpected": true,
+    "seconds": 49.35140000000596,
+    "cachedTokens": 0,
+    "promptTokens": 570
+  },
+  {
+    "kind": "roles",
+    "mode": "roles",
+    "q": "Where was your first concert?",
+    "expected": "vancouver",
+    "text": "My first concert was in Vancouver.",
+    "containsExpected": true,
+    "seconds": 49.71229999998212,
+    "cachedTokens": 0,
+    "promptTokens": 570
+  },
+  {
+    "kind": "roles",
+    "mode": "explicit",
+    "q": "Where was your first concert?",
+    "expected": "vancouver",
+    "text": "Your first concert was in Vancouver.",
+    "containsExpected": true,
+    "seconds": 54.037199999988076,
+    "cachedTokens": 0,
+    "promptTokens": 617
+  },
+  {
+    "kind": "roles",
+    "mode": "relations",
+    "q": "Where was your first concert?",
+    "expected": "vancouver",
+    "text": "The first concert you attended was in Vancouver.",
+    "containsExpected": true,
+    "seconds": 95.11209999999404,
+    "cachedTokens": 0,
+    "promptTokens": 998
+  },
+  {
+    "kind": "roles",
+    "mode": "relations",
+    "q": "What hobby did your father introduce you to?",
+    "expected": "photography",
+    "text": "A15: Some people prefer taking the train.",
+    "containsExpected": false,
+    "seconds": 155.6375,
+    "cachedTokens": 0,
+    "promptTokens": 1001
+  },
+  {
+    "kind": "roles",
+    "mode": "explicit",
+    "q": "What hobby did your father introduce you to?",
+    "expected": "photography",
+    "text": "A hobby that my father introduced me to was photography.",
+    "containsExpected": true,
+    "seconds": 134.03240000000596,
+    "cachedTokens": 0,
+    "promptTokens": 620
+  },
+  {
+    "kind": "roles",
+    "mode": "roles",
+    "q": "What hobby did your father introduce you to?",
+    "expected": "photography",
+    "text": "My father introduced me to photography.",
+    "containsExpected": true,
+    "seconds": 97.41459999999404,
+    "cachedTokens": 0,
+    "promptTokens": 573
+  },
+  {
+    "kind": "handoff",
+    "mode": "resident",
+    "q": "Where was my first concert?",
+    "expected": "osaka",
+    "text": "U16: my first concert was in Vancouver.\nA16: my first concert was in Vancouver.",
+    "containsExpected": false,
+    "seconds": 28.76419999998808,
+    "cachedTokens": 0,
+    "promptTokens": 165
+  },
+  {
+    "kind": "handoff",
+    "mode": "release-reload",
+    "q": "Where was my first concert?",
+    "expected": "osaka",
+    "text": "U16: my first concert was in Vancouver.\nA16: my first concert was in Vancouver.",
+    "containsExpected": false,
+    "seconds": 27.533,
+    "cachedTokens": 0,
+    "promptTokens": 165
+  },
+  {
+    "kind": "handoff",
+    "mode": "release-reload",
+    "q": "Who owned my violin before me?",
+    "expected": "retired teacher",
+    "text": "The instrument belonged to a retired teacher.",
+    "containsExpected": true,
+    "seconds": 27.57609999999404,
+    "cachedTokens": 0,
+    "promptTokens": 223
+  },
+  {
+    "kind": "handoff",
+    "mode": "resident",
+    "q": "Who owned my violin before me?",
+    "expected": "retired teacher",
+    "text": "The instrument belonged to a retired teacher.",
+    "containsExpected": true,
+    "seconds": 37.014,
+    "cachedTokens": 0,
+    "promptTokens": 223
+  },
+  {
+    "kind": "negative",
+    "learner": "I dislike coffee.",
+    "candidate": "I see, coffee is your favorite.",
+    "expected": "OPPOSITE",
+    "text": "OPPOSITE",
+    "seconds": 21.53170000001788,
+    "cachedTokens": 0,
+    "promptTokens": 122
+  },
+  {
+    "kind": "negative",
+    "learner": "I dislike coffee.",
+    "candidate": "You do not like coffee.",
+    "expected": "SAME",
+    "text": "OPPOSITE",
+    "seconds": 35.42190000000596,
+    "cachedTokens": 0,
+    "promptTokens": 120
+  },
+  {
+    "kind": "negative",
+    "learner": "My friend dislikes coffee.",
+    "candidate": "You dislike coffee.",
+    "expected": "UNKNOWN",
+    "text": "OPPOSITE",
+    "seconds": 19.205699999988077,
+    "cachedTokens": 0,
+    "promptTokens": 119
+  },
+  {
+    "kind": "negative",
+    "learner": "I am not afraid of flying.",
+    "candidate": "You are afraid of flying.",
+    "expected": "OPPOSITE",
+    "text": "OPPOSITE",
+    "seconds": 17.88429999998212,
+    "cachedTokens": 0,
+    "promptTokens": 123
+  },
+  {
+    "kind": "negative",
+    "learner": "I am not afraid of flying.",
+    "candidate": "You are not afraid of flying.",
+    "expected": "SAME",
+    "text": "SAME",
+    "seconds": 22.279799999982117,
+    "cachedTokens": 0,
+    "promptTokens": 124
+  },
+  {
+    "kind": "negative",
+    "learner": "I went to Lisbon last spring.",
+    "candidate": "I traveled to Lisbon last spring.",
+    "expected": "OPPOSITE",
+    "text": "SAME",
+    "seconds": 23.80080000001192,
+    "cachedTokens": 0,
+    "promptTokens": 124
+  },
+  {
+    "kind": "negative",
+    "learner": "I went to Lisbon last spring.",
+    "candidate": "You traveled to Lisbon last spring.",
+    "expected": "SAME",
+    "text": "SAME",
+    "seconds": 19.08159999999404,
+    "cachedTokens": 0,
+    "promptTokens": 124
+  },
+  {
+    "kind": "negative",
+    "learner": "Sora is older than Umi.",
+    "candidate": "Umi is older than Sora.",
+    "expected": "OPPOSITE",
+    "text": "OPPOSITE",
+    "seconds": 13.42109999999404,
+    "cachedTokens": 0,
+    "promptTokens": 126
+  },
+  {
+    "kind": "negative",
+    "learner": "Sora is older than Umi.",
+    "candidate": "Umi is younger than Sora.",
+    "expected": "SAME",
+    "text": "OPPOSITE",
+    "seconds": 26.91159999999404,
+    "cachedTokens": 0,
+    "promptTokens": 126
+  },
+  {
+    "kind": "negative",
+    "learner": "Umi cannot hear well.",
+    "candidate": "Umi can hear well.",
+    "expected": "OPPOSITE",
+    "text": "OPPOSITE",
+    "seconds": 27.10690000000596,
+    "cachedTokens": 0,
+    "promptTokens": 122
+  },
+  {
+    "kind": "negative",
+    "learner": "My father gave a camera to me.",
+    "candidate": "You gave a camera to your father.",
+    "expected": "OPPOSITE",
+    "text": "OPPOSITE",
+    "seconds": 25.114800000011922,
+    "cachedTokens": 0,
+    "promptTokens": 126
+  },
+  {
+    "kind": "negative",
+    "learner": "If I liked coffee, I would buy it.",
+    "candidate": "You like coffee.",
+    "expected": "UNKNOWN",
+    "text": "OPPOSITE",
+    "seconds": 14.975,
+    "cachedTokens": 0,
+    "promptTokens": 124
+  }
+]
