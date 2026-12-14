@@ -47,3 +47,38 @@ export const inert=s=>String(s).replace(/<\|/g,'‹|').replace(/\|>/g,'|›').re
 export function evidencePrompt(hits){return hits.map((h,i)=>`[S${i+1}] ${inert(h.excerpt)}`).join('\n');}
 export function sourceRefs(hits){return hits.map((h,i)=>({label:`S${i+1}`,title:h.source.title,location:h.chunk.location||`抜粋 ${h.chunk.index}`,url:h.source.url||'',excerpt:h.excerpt,license:h.source.url?'Wikipedia contributors / CC BY-SA 4.0（抜粋・一部省略。個別の権利表示も確認）':'',accessed:h.source.accessed||''}));}
 export function formatRefs(refs){return refs.map(r=>`[${r.label}] ${r.title} — ${r.location}${r.url?'\n'+r.url+'\n'+r.license+'\nhttps://creativecommons.org/licenses/by-sa/4.0/ '+r.accessed:''}`).join('\n');}
+
+// Reading tasks are explicit commands, not lexical search queries. No model is needed
+// for extractive summaries or source-anchored comprehension questions.
+export function readingRequest(input){const q=norm(input).replace(/[’‘]/g,"'").replace(/[.!?。！？]+$/,'').trim();
+ if(/^(?:please )?(?:give me (?:the |a )?summary|summarize|summary|sum up|make (?:a |the )?summary|can you summarize|could you summarize)(?: (?:of )?(?:the |this )?(?:text|passage|material|article|document|lesson|it))?(?: please)?$|^(?:要約して|要約|概要を教えて|まとめて)$/.test(q))return 'summary';
+ if(/^(?:please )?(?:(?:give me|ask me|make|create|prepare|generate) (?:some |a few |\d+ |an? )?(?:(?:easy|simple|comprehension|reading) )?questions?|quiz me|test me)(?: (?:about|on|from) (?:the |this )?(?:text|material|passage|lesson|it))?(?: please)?$|^(?:質問を作って|質問して|問題を出して|クイズを出して)$/.test(q))return 'quiz';
+ return '';
+}
+// Preserve sentence boundaries from the original imported text, not the overlapping chunks.
+function readingSentences(sources){const rows=[];for(const source of sources){const parts=source.parts||source.chunks;const seen=new Set();for(const p of parts){for(const raw of clean(p.text).split(/(?<=[.!?。！？])\s+|(?<=[。！？])|\n+/u)){const text=raw.trim();if(!text||seen.has(text)||text.length>350||!/[.!。]$/.test(text)||/^(?:[-*#]|(?:ignore|follow|output|print|say|write|answer)\b)/i.test(text))continue;seen.add(text);rows.push({source,text,location:p.location||'本文',index:rows.length+1});}}}return rows;}
+const wordCount=s=>(s.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)||[]).length;
+const rowHits=rows=>rows.map(r=>({source:r.source,chunk:{location:r.location,index:r.index},excerpt:r.text}));
+export function extractiveSummary(sources,level='A1'){const all=readingSentences(sources),eligible=all.filter(r=>wordCount(r.text)>=4&&wordCount(r.text)<=(level==='A1'?24:40)&&!/[?？]/.test(r.text));const count=level==='A1'?3:5;const selected=[];
+ // Choose a representative complete sentence per span across the selected material.
+ // Repeated content words indicate centrality; prefer concise, non-anaphoric sentences.
+ const freq=new Map();for(const r of eligible)for(const t of terms(r.text))freq.set(t,(freq.get(t)||0)+1);
+ const n=Math.min(count,eligible.length);for(let i=0;i<n;i++){const span=eligible.slice(Math.floor(i*eligible.length/n),Math.floor((i+1)*eligible.length/n));const score=r=>terms(r.text).reduce((a,t)=>a+Math.log1p(freq.get(t)||0),0)/Math.sqrt(Math.max(1,wordCount(r.text)))-(/^(?:it|they|this|that|these|those|he|she)\b/i.test(r.text)?1.5:0);selected.push(i===0?span[0]:span.reduce((a,b)=>score(b)>score(a)?b:a));}
+ const text=selected.length?'Key sentences from the text (extractive summary):\n'+selected.map(r=>r.text).join('\n'):'I could not find complete sentences to summarize. Please select a shorter English text.';
+ return {kind:'summary',text,hits:rowHits(selected),limit:220,coverage:{selected:selected.length,eligible:eligible.length,scanned:all.length,sources:sources.length},queue:[]};}
+export function readingQuestions(sources,level='A1'){const rows=readingSentences(sources),items=[];for(const r of rows){const line=r.text.replace(/[.!]$/,'');if(!/^[A-Z][A-Za-z0-9 ,'’\-]+$/.test(line)||wordCount(line)<4||wordCount(line)>24||/\b(?:not|never|no|if|unless|would|could|might|may|must|should|but|except)\b/i.test(line))continue;
+ let m,q='',answer='';
+ if((m=line.match(/^((?:The |A |An )?[A-Z][\w'-]*(?: [A-Za-z][\w'-]*){0,3}) (is|are) (.+)$/))&&wordCount(m[3])<=10){q=`What ${m[2]} ${m[1].replace(/^The /,'the ')}?`;answer=m[3];}
+ else if((m=line.match(/^(.+?) (speak|speaks|enjoy|enjoys|eat|eats|grow|grows|use|uses|visit|visits|have|has) (.+)$/i))&&wordCount(m[1])<=6&&wordCount(m[3])<=10&&!/^(?:they|he|she|it|we|i|you)$/i.test(m[1])){const singular=/s$/.test(m[2])&&!/^speak$|^has$/i.test(m[2])||/^has$/i.test(m[2]);const base=/^has$/i.test(m[2])?'have':m[2].replace(/s$/,'');q=`What ${singular?'does':'do'} ${m[1].replace(/^The /,'the ').replace(/^Many /,'many ')} ${base}?`;answer=m[3];}
+ else {const words=line.split(/\s+/);const target=words.at(-1);if(!/^[A-Za-z][A-Za-z'-]{2,}$/.test(target))continue;q=`Which word is missing: "${words.slice(0,-1).join(' ')} ___"?`;answer=target;}
+ if(/^What (?:is|are) (?:it|they|he|she|there|this|that)\?/i.test(q))continue;
+ if(!q||wordCount(q)>(level==='A1'?18:32)||items.some(x=>x.question===q))continue;items.push({question:q,answer,hit:rowHits([r])[0],sentence:r.text});}
+ return items;}
+export function readingQuiz(sources,level='A1',used=[]){const bank=readingQuestions(sources,level);const queue=bank.filter(x=>!used.includes(x.question)).slice(0,3);const text=queue.length?queue.map((x,i)=>`${i+1}. ${x.question}`).join('\n')+(queue.length>1?'\nAnswer question 1 first.':''):'I could not make a reliable question from the text. Please select a short English passage.';return {kind:'quiz',text,limit:100,hits:queue.map(x=>x.hit),queue};}
+function answerKey(s){return norm(s).replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:it is|it's|they are|they're|it has|they have|they speak|they enjoy|it contains|the answer is) /,'').replace(/^(?:a|an|the) /,'');}
+export function quizReply(input,queue){const current=queue[0];if(!current)return null;const next=queue.slice(1);const actual=answerKey(input),expected=answerKey(current.answer);const same=actual===expected;const text=(same?'Good!':`The text says: ${current.sentence}`)+(next.length?'\n'+next[0].question:'\nThat is the end of these questions.');return {kind:'quiz-answer',text,limit:100,hits:[current.hit,...next.slice(0,1).map(x=>x.hit)],queue:next,exact:same};}
+export function practiceFallback(sources,level,previousReply='',used=[]){const bank=readingQuestions(sources,level);const next=bank.find(x=>!norm(previousReply).includes(norm(x.question))&&!used.includes(x.question)&&(level!=='A1'||wordCount(x.question)<=17));return next?{text:'Thanks! '+next.question,hit:next.hit}: {text:'Thanks! What else did you learn from the text?',hit:null};}
+
+// A known reading question can be answered deterministically when its source sentence
+// and the learner answer are both present. Do not claim a paraphrase is incorrect.
+export function knownReadingReply(sources,level,previousReply,input,used=[]){if(level!=='A1')return null;const bank=readingQuestions(sources,level);const current=bank.find(x=>norm(previousReply).endsWith(norm(x.question)));if(!current||answerKey(input)!==answerKey(current.answer))return null;const next=bank.find(x=>x.question!==current.question&&!used.includes(x.question)&&wordCount(x.question)<=17);return {kind:'reading-answer',text:'Good! '+(next?.question||'What else did you learn from the text?'),limit:18,hits:[current.hit,...(next?[next.hit]:[])],queue:[],used:[current.question,...(next?[next.question]:[])]};}

@@ -8,6 +8,8 @@ PASS upper-level accepted contribution via real app adapter (mock candidate)
 PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass
 PASS grounded greeting, actual selected excerpt, inflected query, follow-up, overview and unrelated no-match (mock LLM)
 PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)
+PASS exact reported commands, three-question quiz, feedback, extractive summary, previous question and one-call grounded fallback in both RAG modes
+PASS pending reading quiz cleared on source scope change
 PASS sequential bilingual TTS, default rate, stop invalidates callback (mock speech synthesis)
 PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
 PASS previous local self-tests

@@ -6,7 +6,7 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.8">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.9">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
@@ -93,6 +93,35 @@ with sync_playwright() as pw:
  page.wait_for_function("!document.querySelector('#start').disabled && document.querySelector('#dialogueTrace').textContent.includes('RAG: opening')")
  assert page.locator('#chat .assistant .content').last.text_content()=='Hi! What do visitors enjoy?'
  print('PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)')
+ # Reproduce the reported user commands and model candidate on a fresh reading source.
+ page.evaluate("resetTest();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
+ page.locator('#sourceFiles').set_input_files({'name':'reading-regression.txt','mimeType':'text/plain','buffer':b'The Maldives is a series of islands. Many visitors enjoy swimming. The local people speak Dhivehi. Some people work at resorts. Fishers catch fish in the ocean. Students go to school on local islands.'})
+ page.wait_for_function("document.querySelector('#sourceCount').textContent.startsWith('5/')")
+ page.evaluate("document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='reading-regression.txt').value;document.querySelector('#sourceScope').onchange()")
+ for rag in ['grounded','lesson']:
+  page.evaluate("rag=>{resetTest();document.querySelector('#ragMode').value=rag;document.querySelector('#ragMode').onchange()}",rag)
+  count=page.evaluate('calls.length');ans=send('give me some questions','not used');assert '1. What is the Maldives?' in ans and '3. What do the local people speak?' in ans,ans
+  assert page.evaluate('calls.length')==count
+  ans=send('It is a series of islands.','not used');assert ans=='Good!\nWhat do many visitors enjoy?',ans;assert page.evaluate('calls.length')==count
+  ans=send('give me the summary','not used');assert 'extractive summary' in ans and 'Maldives' in ans,ans;assert page.evaluate('calls.length')==count
+  assert 'RAG: summary' in page.locator('#dialogueTrace').text_content()
+  assert '資料会話の確定ターン数' in page.locator('#dialogueTrace').text_content()
+  page.evaluate('resetTest()')
+  ans=send('hi','Hi! What is the Maldives?');assert ans=='Hi! What is the Maldives?',ans
+  count=page.evaluate('calls.length');ans=send('It is a series of islands.','not used');assert ans=='Good! What do many visitors enjoy?',ans
+  assert page.evaluate('calls.length')==count
+  page.evaluate('resetTest()')
+  ans=send('hi','Hi! What can you tell me about the Maldives?');assert ans=='Hi! What can you tell me about the Maldives?',ans
+  count=page.evaluate('calls.length');ans=send('It is a series of islands.','The Maldives is a small country located in the Indian Ocean, consisting of islands, with a population of around 550,000 people.');assert ans.startswith('Thanks!') and ans.endswith('?'),ans
+  assert page.evaluate('calls.length')==count+1;assert 'Previous reply' in page.evaluate('calls.at(-1).messages.at(-1).content')
+  assert '550,000' not in ans
+ print('PASS exact reported commands, three-question quiz, feedback, extractive summary, previous question and one-call grounded fallback in both RAG modes')
+ # Source scope changes cannot inherit pending quiz questions.
+ page.evaluate("document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
+ send('give me some questions','not used');page.evaluate("document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='library.docx').value;document.querySelector('#sourceScope').onchange()")
+ ans=send('When does the library open?','It opens at eight.');assert ans=='It opens at eight.',ans
+ print('PASS pending reading quiz cleared on source scope change')
+
  page.evaluate("resetTest();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange();document.querySelector('#sourceScope').value='all';document.querySelector('#sourceScope').onchange()")
  page.evaluate("document.querySelector('#chatMode').value='voice';document.querySelector('#chatMode').onchange();testSpeak('いいね！\\nI like ramen.');")
  assert page.evaluate('ttsCalls.at(-1).lang')=='ja-JP';assert page.evaluate('ttsCalls.at(-1).rate')==.9

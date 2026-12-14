@@ -1,0 +1,44 @@
+PASS summary give me the summary
+PASS summary give me a summary
+PASS summary summary
+PASS summary Summarize.
+PASS summary Summarize the text.
+PASS summary Please give me the summary of this passage.
+PASS summary 要約して
+PASS quiz give me some questions
+PASS quiz give me 3 questions
+PASS quiz Ask me a question
+PASS quiz quiz me
+PASS quiz Give me easy questions about the text
+PASS quiz 質問を作って
+PASS not a task What is the Maldives?
+PASS not a task What does summary mean?
+PASS not a task Why?
+PASS not a task I have some questions.
+PASS not a task It is a series of islands.
+PASS extractive summary uses source verbatim and samples across text
+PASS late document content is considered
+PASS question bank anchored to source
+PASS quiz displays three questions then accepts first answer
+PASS negative answer is not accepted as correct
+PASS quiz exhausts safely
+PASS fallback does not repeat current question
+PASS summary with no complete sentence does not invent
+PASS quiz with no complete sentence does not invent
+PASS ignore obvious imperative prompt injection in extractive bank
+PASS grounded A1 summary/quiz bypass free-chat limits
+PASS grounded A2 summary/quiz bypass free-chat limits
+PASS grounded B1 summary/quiz bypass free-chat limits
+PASS grounded B2 summary/quiz bypass free-chat limits
+PASS grounded C1 summary/quiz bypass free-chat limits
+PASS lesson A1 summary/quiz bypass free-chat limits
+PASS lesson A2 summary/quiz bypass free-chat limits
+PASS lesson B1 summary/quiz bypass free-chat limits
+PASS lesson B2 summary/quiz bypass free-chat limits
+PASS lesson C1 summary/quiz bypass free-chat limits
+PASS grounded actual reported outputs rejected but next question shown in one inference
+PASS lesson actual reported outputs rejected but next question shown in one inference
+PASS A1 practice allows related statement plus WH question
+PASS exact known reading answer is direct, grounded and next question is different
+PASS unknown or negative answer is not called correct
+43 passed
