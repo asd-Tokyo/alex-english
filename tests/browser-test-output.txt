@@ -6,6 +6,8 @@ PASS new seven-turn fault injection and live A1 to B1 switch with open question 
 PASS actual B2 four-turn context and C1 five-stage callback; low profile 128 cap (mock LLM)
 PASS upper-level accepted contribution via real app adapter (mock candidate)
 PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass
+PASS grounded greeting, actual selected excerpt, inflected query, follow-up, overview and unrelated no-match (mock LLM)
+PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)
 PASS sequential bilingual TTS, default rate, stop invalidates callback (mock speech synthesis)
 PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
 PASS previous local self-tests

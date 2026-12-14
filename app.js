@@ -1,10 +1,10 @@
-import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.7';
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.7';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.7';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.7';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.7';
-import {initDiagnostics} from './diagnostics.js?v=0.3.7';
-import {initSources,formatRefs} from './sources.js?v=0.3.7';
+import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.8';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.8';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.8';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.8';
+import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.8';
+import {initDiagnostics} from './diagnostics.js?v=0.3.8';
+import {initSources,formatRefs} from './sources.js?v=0.3.8';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Qwen2.5 Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -93,7 +93,7 @@ function visibleAnswer(raw,key){
 // Shared adapter used by both the actual chat and the real-model diagnostic.
 async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
  const profile=activeConfig?.profile||requestedProfile();let tokens=0,tokenKnown=true;const inference=[];
- const result=await runTurn(state,{input,mode,level,topic,rag:ctx?.mode||'',last,prior},async (plan,attempt)=>{
+ const result=await runTurn(state,{input,mode,level,topic,rag:ctx?.mode||'',referenceRoute:ctx?.route||'',last,prior},async (plan,attempt)=>{
   const previous=ctx&&last&&(ctx.continued||mode==='help')&&mode!=='start'?'\nPrevious reply (context only, not evidence): '+inert(last.slice(0,profile.previous)):'';
   const user=ctx?String(ctx.text||'')+previous:(mode==='help'||plan.intent==='help')&&last?`Previous Alex reply: ${inert(last.slice(0,profile.previous))}\nLearner: ${input}`:plan.input;
   const max=Math.min(plan.tokens,plan.advanced?(profile.key==='low'?128:192):plan.support?profile.support:(['B2','C1'].includes(plan.level)?(profile.key==='low'?128:224):profile.normal));
@@ -121,13 +121,13 @@ async function send(text,mode='normal'){
  const profile=activeConfig?.profile||requestedProfile();const recent=history.slice(-(sourceManager.mode()==='free'?Math.max(20,profile.pairs):profile.pairs)*2);
  // Meta-requests do not depend on RAG retrieval. Vocabulary in a reference is still handled via the reference.
  const intent=classify(text,lastAnswer,mode);const ragMode=sourceManager.mode();
- const bypass=['simpler','slower','repeat'].includes(intent.id);const ctx=bypass?null:sourceManager.context(text,intent.id==='help'?'help':mode);
- if(ctx?.missing){const policy=makePolicy({user:text,mode,level:$('level').value,rag:ragMode,prior:recent});const answer=enforceAnswer(ctx.message,policy).text;bubble('assistant',answer);lastAnswer=answer;remember(text,answer);pauseLive();setStatus('資料を確認してください。');showTrace({intent:intent.id,frame:'RAG: no evidence',topic:'資料',limit:policy.limit,calls:0,attempts:[],fallback:true});if(voiceMode())speak(answer);return;}
+ const bypass=['simpler','slower','repeat'].includes(intent.id);const ctx=bypass?null:sourceManager.context(text,intent.id==='help'?'help':mode,intent.id);
+ if(ctx?.missing){const policy=makePolicy({user:text,mode,level:$('level').value,rag:ragMode,prior:recent});const answer=enforceAnswer(ctx.message,policy).text;bubble('assistant',answer);lastAnswer=answer;remember(text,answer);pauseLive();$('metrics').textContent='資料検索：LLM 0回 / '+ctx.route;setStatus('資料を確認してください。');showTrace({intent:intent.id,frame:'RAG: '+(ctx.route||'no-match'),topic:'資料',limit:policy.limit,calls:0,attempts:[],fallback:true});if(voiceMode())speak(answer);return;}
  const t=performance.now();setStatus(`${models[current].label}：会話を準備しています…`);
  // A meta-request keeps the active source mode in state, without retrieving new evidence.
  const result=await runDialogue(text,mode,ctx||(bypass&&ragMode!=='free'?{mode:ragMode}:null),dialogueState,$('level').value,$('topic').value,recent,lastAnswer,controller.signal);
  if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
- const answer=result.text;dialogueState=result.state;if(result.trace.intent==='slower'){const rate=Math.max(.5,Math.round((Number($('rate').value)-.10)*100)/100);$('rate').value=String(rate);updateRate();}remember(text,answer);lastAnswer=answer;bubble('assistant',answer,result.trace.intent==='repeat'?(transcriptEntries.slice(0,-1).reverse().find(x=>x.role==='assistant')?.refs||[]):ctx?.refs||[]);showTrace(result.trace);
+ const answer=result.text;dialogueState=result.state;if(result.trace.intent==='slower'){const rate=Math.max(.5,Math.round((Number($('rate').value)-.10)*100)/100);$('rate').value=String(rate);updateRate();}remember(text,answer);lastAnswer=answer;bubble('assistant',answer,result.trace.intent==='repeat'?(transcriptEntries.slice(0,-1).reverse().find(x=>x.role==='assistant')?.refs||[]):ctx?.refs||[]);if(ctx?.route)result.trace.frame+=' / RAG: '+ctx.route;showTrace(result.trace);
  const sec=(performance.now()-t)/1000,n=result.tokens;
  $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒 / LLM ${result.trace.calls}回${typeof n==='number'?` / ${n} tokens`:''} / ${result.trace.intent}${result.trace.inference?.length?' / 入力 '+(result.trace.inference.at(-1).promptTokens??'不明')+'・再利用 '+(result.trace.inference.at(-1).cachedTokens??'不明')+' tokens':''}${result.trace.fallback?' / 代替応答':''}`;
  setStatus('会話できます。');if(voiceMode())speak(answer);
@@ -176,7 +176,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.7',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.8',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -284,13 +284,13 @@ updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();ca
 
 // Fixed synthetic turns: real app adapter, no learner transcript or personal data. One click.
 let longReport=null;
-function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.7-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.8-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('diagLongSave').onclick=saveLongReport;
 async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||tts||live)return;
  const longInputs=['My first concert was in Osaka.','I went to Lisbon last spring.','I dislike coffee.','I like miso ramen.','I put eggs on ramen.','I eat ramen at home.','I like science fiction movies.','I watched a movie yesterday.','I like music.','I enjoy reading books.','I collect stamps.','I like hiking.','I am learning to play the violin.','I bought the violin second-hand.','The instrument belonged to a retired teacher.','I like old cameras.','New cameras are not always better.','Limitations make photography interesting.','Learning English takes effort.','The process matters as much as the result.','I disagree. Convenience matters to me.','I like quiet places.','I enjoy drawing.','I play games at home.','Where was my first concert?','Where did I travel last spring?','Do I like coffee?','Who owned my violin before me?','What did I say about ramen?','I enjoy reading books.'];
  const themeInputs=['hi','I rake miso ramen','its deep broth. it has great impression','I like its rich taste.','The noodles are soft.','I put eggs on it.','At home.','I like garlic.','Because it is warm.','It reminds me of winter.','I like the smell.',"Let's talk about cameras."];
  const tasks=kind==='theme'?['A1','A2','B1','B2','C1'].flatMap(level=>themeInputs.map((input,j)=>({input,level,topic:'Food',reset:j===0,expected:j===0?'food':j===11?'camera':'ramen',expectedTurns:j===0?0:j===11?1:j}))):longInputs.map((input,i)=>({input,level:i<6?'A1':i<12?'A2':i<15?'B1':i<18?'B2':i<24?'C1':'B1',topic:'Free talk'}));
- longReport={version:'0.3.7',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ longReport={version:'0.3.8',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
  const checkpoint=()=>{try{localStorage.setItem('alex-v036-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
  try{if(!ready){$('diagLongStatus').textContent='保存済みモデルを起動中…';await load('cached');if(!ready)throw Error($('status').textContent);}
  busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};

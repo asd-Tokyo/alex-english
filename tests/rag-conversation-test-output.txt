@@ -1,0 +1,43 @@
+PASS grounded greeting hi
+PASS grounded greeting Hello!
+PASS grounded greeting こんにちは
+PASS lesson greeting hi
+PASS lesson greeting Hello!
+PASS lesson greeting こんにちは
+PASS start button in both modes
+PASS overview What is the text about?
+PASS overview Summarize the passage.
+PASS overview What is the main idea?
+PASS overview 本文の概要を教えて
+PASS lexical What language do the locals speak?
+PASS lexical What do visitors enjoy?
+PASS lexical When does the library open?
+PASS lexical Can students borrow a book?
+PASS lexical Does a visitor swim?
+PASS Japanese literal match
+PASS English document Japanese query is not guaranteed
+PASS unrelated factual query remains ungrounded
+PASS grounded followup Why?
+PASS grounded followup Tell me more.
+PASS grounded followup What about it?
+PASS grounded followup What does that mean?
+PASS new explicit question not treated as followup
+PASS lesson nonmatching answer retains excerpt
+PASS lesson unrelated question does not reuse stale evidence
+PASS lesson explicit topic change needs matching evidence
+PASS lesson new conversation statement selects excerpt
+PASS no sources distinct from no keyword match
+PASS scope isolation on followup
+PASS scope isolation on opening
+PASS all budgets and hit count
+PASS old broad why fallback does not apply to unrelated why query
+PASS substring is not word match
+PASS opening in A1 with old free-chat question streak
+PASS opening in A2 with old free-chat question streak
+PASS opening in B1 with old free-chat question streak
+PASS opening in B2 with old free-chat question streak
+PASS opening in C1 with old free-chat question streak
+PASS opening rejects yes/no question and falls back safely
+PASS opening rejects unrelated response without question
+PASS overview instruction limits scope
+42 passed

@@ -6,7 +6,7 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.7">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.8">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
@@ -76,6 +76,24 @@ with sync_playwright() as pw:
  ans=send('直前の英語をやさしい日本語で説明して。','図書館は8時に開きます。\nIt opens at eight.','help');assert ans.endswith('It opens at eight.');assert 'Previous reply' in page.evaluate('calls.at(-1).messages.at(-1).content')
  assert 'Sorry!' in send('Your English is difficult.','not used')
  ans=send('quantum chromodynamics','not used');assert ans.endswith("Let's check the material.");print('PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass')
+ # Regression: an uploaded file is not an exact-keyword requirement for a greeting.
+ page.evaluate("resetTest();document.querySelector('#level').value='A1';document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange();document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='island.txt').value;document.querySelector('#sourceScope').onchange()")
+ count=page.evaluate('calls.length');ans=send('hi','Hi! What language do people speak?');assert ans=='Hi! What language do people speak?',ans
+ assert page.evaluate('calls.length')==count+1;assert 'RAG: opening' in page.locator('#dialogueTrace').text_content();assert 'The Maldives' in page.evaluate('calls.at(-1).messages.at(-1).content');assert 'library opens' not in page.evaluate('calls.at(-1).messages.at(-1).content')
+ assert page.locator('#chat .assistant .answer-sources').last.text_content().find('island.txt')>=0
+ ans=send('What language do the locals speak?','They speak Dhivehi.');assert ans=='They speak Dhivehi.';assert 'RAG: match' in page.locator('#dialogueTrace').text_content()
+ ans=send('Why?','The text does not say why.');assert ans=='The text does not say why.';assert 'RAG: followup' in page.locator('#dialogueTrace').text_content();assert 'Dhivehi' in page.evaluate('calls.at(-1).messages.at(-1).content')
+ ans=send('What is the text about?','It is about coral islands.');assert ans=='It is about coral islands.';assert 'RAG: overview' in page.locator('#dialogueTrace').text_content()
+ count=page.evaluate('calls.length');ans=send('Why is Saturn so large?','not used');assert '検索できませんでした' in ans;assert page.evaluate('calls.length')==count;assert 'RAG: no-match' in page.locator('#dialogueTrace').text_content()
+ print('PASS grounded greeting, actual selected excerpt, inflected query, follow-up, overview and unrelated no-match (mock LLM)')
+ page.evaluate("resetTest();document.querySelector('#ragMode').value='lesson';document.querySelector('#ragMode').onchange()")
+ ans=send('Hello','Hi! What language do people speak?');assert ans=='Hi! What language do people speak?'
+ ans=send('It sounds peaceful.','Nice! What do visitors enjoy?');assert ans=='Nice! What do visitors enjoy?';assert 'RAG: lesson-continuation' in page.locator('#dialogueTrace').text_content();assert 'Maldives' in page.evaluate('calls.at(-1).messages.at(-1).content')
+ page.evaluate("window.nextAnswer='Hi! What do visitors enjoy?';document.querySelector('#start').click()")
+ page.wait_for_function("!document.querySelector('#start').disabled && document.querySelector('#dialogueTrace').textContent.includes('RAG: opening')")
+ assert page.locator('#chat .assistant .content').last.text_content()=='Hi! What do visitors enjoy?'
+ print('PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)')
+ page.evaluate("resetTest();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange();document.querySelector('#sourceScope').value='all';document.querySelector('#sourceScope').onchange()")
  page.evaluate("document.querySelector('#chatMode').value='voice';document.querySelector('#chatMode').onchange();testSpeak('いいね！\\nI like ramen.');")
  assert page.evaluate('ttsCalls.at(-1).lang')=='ja-JP';assert page.evaluate('ttsCalls.at(-1).rate')==.9
  page.evaluate('ttsCalls.at(-1).onend()');assert page.evaluate('ttsCalls.at(-1).lang')=='en-US'
