@@ -1,9 +1,9 @@
-import {newTheme,selectedTheme,decideTheme,isTopicRequest,topicIssues,contentTerms,MIN_TOPIC_TURNS} from './topic-continuity.js?v=0.3.9';
-import {conversationFacts,recallSpec,directRecall,guardReply,observeActs,alexRecall} from './semantic-guard.js?v=0.3.9';
+import {newTheme,selectedTheme,decideTheme,isTopicRequest,topicIssues,contentTerms,MIN_TOPIC_TURNS} from './topic-continuity.js?v=0.4.0';
+import {conversationFacts,recallSpec,directRecall,guardReply,observeActs,alexRecall} from './semantic-guard.js?v=0.4.0';
 // CEFR-dependent dialogue controller. Explicit frames, bounded model calls, conservative guards.
-import {hasJapanese,englishWords,endsInEnglish,questionCount,questionStreak} from './conversation.js?v=0.3.9';
-import {prepareAdvanced,auditAdvanced,finishAdvanced,rememberAdvancedSide} from './advanced-dialogue.js?v=0.3.9';
-import {newMemory,copyMemory,normalizeMemoryInput,changeMemoryScope,observeMemory,knownBranch,focusFromMemory,recallRequest,recallText,applyRecallCorrection,finishMemory,memoryPacket,retrieveOlderEvidence,explicitShift} from './conversation-memory.js?v=0.3.9';
+import {hasJapanese,englishWords,endsInEnglish,questionCount,questionStreak} from './conversation.js?v=0.4.0';
+import {prepareAdvanced,auditAdvanced,finishAdvanced,rememberAdvancedSide} from './advanced-dialogue.js?v=0.4.0';
+import {newMemory,copyMemory,normalizeMemoryInput,changeMemoryScope,observeMemory,knownBranch,focusFromMemory,recallRequest,recallText,applyRecallCorrection,finishMemory,memoryPacket,retrieveOlderEvidence,explicitShift} from './conversation-memory.js?v=0.4.0';
 const topics={
  Food:{intro:"I love ramen.",facts:['I like ramen.','I love ramen.','I like miso ramen.','I like sushi.','I like cooking.','I like eggs on ramen.','I like butter on ramen.'],match:/\b(?:food|ramen|sushi|pizza|rice|noodles?|miso|shio|curry|eat|ate|meal|seven[ -]?eleven|7[ -]?eleven)\b|ラーメン|食べ物|寿司/i,questions:['What food do you like?','Do you like ramen?','Do you like miso ramen?','Do you eat it at home?','What food do you eat at home?','Can you cook?','What food do you want to try?']},
  Movies:{intro:'I love movies.',facts:['I like movies.','I love movies.','I like science fiction.'],match:/\b(?:movies?|films?|cinema|anime|watched a movie)\b|映画|アニメ/i,questions:['What movies do you like?','Do you like action movies?','Do you watch movies at home?','What movie did you see?','Who is your favorite actor?']},

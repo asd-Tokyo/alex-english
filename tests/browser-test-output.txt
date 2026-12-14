@@ -5,11 +5,13 @@ PASS A2 question streak and dynamic prompt
 PASS new seven-turn fault injection and live A1 to B1 switch with open question frames
 PASS actual B2 four-turn context and C1 five-stage callback; low profile 128 cap (mock LLM)
 PASS upper-level accepted contribution via real app adapter (mock candidate)
-PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass
-PASS grounded greeting, actual selected excerpt, inflected query, follow-up, overview and unrelated no-match (mock LLM)
-PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)
-PASS exact reported commands, three-question quiz, feedback, extractive summary, previous question and one-call grounded fallback in both RAG modes
+PASS actual file import, source Q&A direct answer, language help, no-hit fallback, meta-request bypass
+PASS grounded greeting invites learner question, direct answers, follow-up history, verbatim evidence validation, unrelated no-match
+PASS lesson greeting, personal conversation, prior speaker turns and actual start button
+PASS explicit quiz with displayed answer, show answers, summary in both reference modes
 PASS pending reading quiz cleared on source scope change
+PASS Christmas source Q&A date and public holiday, no false Christmas Eve date
+PASS user Christmas logs: gifts/date reaction, repeated model questions rejected, actual history input
 PASS sequential bilingual TTS, default rate, stop invalidates callback (mock speech synthesis)
 PASS 16 paired comparison calls, raw and guarded results, transcript unchanged (mock LLM)
 PASS previous local self-tests
@@ -25,4 +27,5 @@ PASS timestamped copy success/fallback, replay unchanged, timestamp reset (mock 
 PASS extended shared memory, normalized misoramen, B1/C1 recall with zero calls, reset (mock LLM)
 PASS one-click 30-turn diagnostic, checkpoint and automatic JSON, 4 correct recall/0 calls, ordinary conversation unchanged (mock LLM)
 PASS one-click theme diagnostic 60 inputs across 5 levels, automatic save, topic-state checks, ordinary conversation unchanged (mock LLM)
+PASS one-click fixed-source diagnostic 17 turns, JSON saved, original chat unchanged
 PASS no page errors

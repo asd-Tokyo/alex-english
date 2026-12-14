@@ -6,13 +6,13 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.3.9">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.4.0">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
  print('PASS student UI does not advertise Japanese input or Japanese-help button')
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
- mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','sources.js','diagnostics.js','app.js']}
+ mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','reference-dialogue.js','sources.js','diagnostics.js','app.js']}
  mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.getModels=()=>models;window.getCurrent=()=>current;window.testLookup=lookup;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});window.loaderEvents=[];window.mockSaved=[];manager={getModels:async()=>window.mockSaved,downloadModel:async(url)=>{window.loaderEvents.push(['download',url]);const entry={url,remove:async()=>{window.mockSaved=window.mockSaved.filter(x=>x.url!==url)}};window.mockSaved.push(entry);return entry}};lib={Wllama:class{async loadModel(source,opts){window.loaderEvents.push(['load',Array.isArray(source)?source[0].name:source.url]);window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){window.loaderEvents.push(['exit'])}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
  page.evaluate('''async mods=>{const urls={};for(const [name,raw] of Object.entries(mods)){const code=raw.replace(/from ['"]\\.\\/([^?'"\\s]+)(?:\\?[^'"]*)?['"]/g,(_,n)=>'from '+JSON.stringify(urls[n]));urls[name]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}await import(urls['app.js']);}''',mods)
  page.evaluate("installFake('lite');document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange()")
@@ -72,28 +72,25 @@ with sync_playwright() as pw:
  page.evaluate("resetTest();document.querySelector('#level').value='A1'")
  page.locator('#sourceFiles').set_input_files([str(f/n) for n in ['island.txt','mountain.md','food.csv','library.docx']]);page.wait_for_function("document.querySelector('#sourceCount').textContent.startsWith('4/')")
  page.evaluate("document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
- ans=send('When does the library open?','It opens at eight.');assert ans=='It opens at eight.';opts=page.evaluate('calls.at(-1)');assert 'Use reference facts only' in opts['messages'][0]['content'];assert '<reference>' in opts['messages'][-1]['content'];assert 'Alex facts:' not in opts['messages'][0]['content']
+ count=page.evaluate('calls.length');ans=send('When does the library open?','not used');assert ans=='School library opens at eight.',ans;assert page.evaluate('calls.length')==count
  ans=send('直前の英語をやさしい日本語で説明して。','図書館は8時に開きます。\nIt opens at eight.','help');assert ans.endswith('It opens at eight.');assert 'Previous reply' in page.evaluate('calls.at(-1).messages.at(-1).content')
  assert 'Sorry!' in send('Your English is difficult.','not used')
- ans=send('quantum chromodynamics','not used');assert ans.endswith("Let's check the material.");print('PASS actual file import, RAG prompt, follow-up help, no-hit fallback, meta-request bypass')
- # Regression: an uploaded file is not an exact-keyword requirement for a greeting.
+ ans=send('quantum chromodynamics','not used');assert 'could not find a reliable answer' in ans;print('PASS actual file import, source Q&A direct answer, language help, no-hit fallback, meta-request bypass')
  page.evaluate("resetTest();document.querySelector('#level').value='A1';document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange();document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='island.txt').value;document.querySelector('#sourceScope').onchange()")
- count=page.evaluate('calls.length');ans=send('hi','Hi! What language do people speak?');assert ans=='Hi! What language do people speak?',ans
- assert page.evaluate('calls.length')==count+1;assert 'RAG: opening' in page.locator('#dialogueTrace').text_content();assert 'The Maldives' in page.evaluate('calls.at(-1).messages.at(-1).content');assert 'library opens' not in page.evaluate('calls.at(-1).messages.at(-1).content')
- assert page.locator('#chat .assistant .answer-sources').last.text_content().find('island.txt')>=0
- ans=send('What language do the locals speak?','They speak Dhivehi.');assert ans=='They speak Dhivehi.';assert 'RAG: match' in page.locator('#dialogueTrace').text_content()
- ans=send('Why?','The text does not say why.');assert ans=='The text does not say why.';assert 'RAG: followup' in page.locator('#dialogueTrace').text_content();assert 'Dhivehi' in page.evaluate('calls.at(-1).messages.at(-1).content')
- ans=send('What is the text about?','It is about coral islands.');assert ans=='It is about coral islands.';assert 'RAG: overview' in page.locator('#dialogueTrace').text_content()
- count=page.evaluate('calls.length');ans=send('Why is Saturn so large?','not used');assert '検索できませんでした' in ans;assert page.evaluate('calls.length')==count;assert 'RAG: no-match' in page.locator('#dialogueTrace').text_content()
- print('PASS grounded greeting, actual selected excerpt, inflected query, follow-up, overview and unrelated no-match (mock LLM)')
+ count=page.evaluate('calls.length');ans=send('hi','What language do people speak?');assert ans=='Hi! Ask me a question about the text.',ans;assert page.evaluate('calls.length')==count
+ ans=send('What language do the locals speak?','not used');assert ans=='The local people speak Dhivehi.',ans;assert 'RAG: qa-answer' in page.locator('#dialogueTrace').text_content()
+ ans=send('Why?','UNKNOWN');assert 'could not find a reliable answer' in ans;assert 'Dhivehi' in page.evaluate('calls.at(-1).messages.at(-1).content')
+ ans=send('What is the text about?','The Maldives has coral islands.');assert ans=='The Maldives has coral islands.',ans;assert 'RAG: qa-extract' in page.locator('#dialogueTrace').text_content()
+ count=page.evaluate('calls.length');ans=send('Why is Saturn so large?','not used');assert 'could not find a reliable answer' in ans;assert page.evaluate('calls.length')==count
+ print('PASS grounded greeting invites learner question, direct answers, follow-up history, verbatim evidence validation, unrelated no-match')
  page.evaluate("resetTest();document.querySelector('#ragMode').value='lesson';document.querySelector('#ragMode').onchange()")
- ans=send('Hello','Hi! What language do people speak?');assert ans=='Hi! What language do people speak?'
- ans=send('It sounds peaceful.','Nice! What do visitors enjoy?');assert ans=='Nice! What do visitors enjoy?';assert 'RAG: lesson-continuation' in page.locator('#dialogueTrace').text_content();assert 'Maldives' in page.evaluate('calls.at(-1).messages.at(-1).content')
+ ans=send('Hello','What language do people speak?');assert ans.startswith('Hi!') and '?' in ans,ans
+ ans=send('It sounds peaceful.','Nice! What do you like about islands?');assert ans=='Nice! What do you like about islands?',ans;assert 'RAG: lesson-chat' in page.locator('#dialogueTrace').text_content();assert 'Maldives' in page.evaluate('calls.at(-1).messages.at(-1).content')
+ opts=page.evaluate('calls.at(-1)');assert len(opts['messages'])>=4 and opts['cache_prompt'] is True
  page.evaluate("window.nextAnswer='Hi! What do visitors enjoy?';document.querySelector('#start').click()")
- page.wait_for_function("!document.querySelector('#start').disabled && document.querySelector('#dialogueTrace').textContent.includes('RAG: opening')")
- assert page.locator('#chat .assistant .content').last.text_content()=='Hi! What do visitors enjoy?'
- print('PASS lesson greeting, answer with no matching word, and actual start button (mock LLM)')
- # Reproduce the reported user commands and model candidate on a fresh reading source.
+ page.wait_for_function("!document.querySelector('#start').disabled && document.querySelector('#dialogueTrace').textContent.includes('RAG: lesson-opening')")
+ assert page.locator('#chat .assistant .content').last.text_content().startswith('Hi!')
+ print('PASS lesson greeting, personal conversation, prior speaker turns and actual start button')
  page.evaluate("resetTest();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
  page.locator('#sourceFiles').set_input_files({'name':'reading-regression.txt','mimeType':'text/plain','buffer':b'The Maldives is a series of islands. Many visitors enjoy swimming. The local people speak Dhivehi. Some people work at resorts. Fishers catch fish in the ocean. Students go to school on local islands.'})
  page.wait_for_function("document.querySelector('#sourceCount').textContent.startsWith('5/')")
@@ -101,26 +98,30 @@ with sync_playwright() as pw:
  for rag in ['grounded','lesson']:
   page.evaluate("rag=>{resetTest();document.querySelector('#ragMode').value=rag;document.querySelector('#ragMode').onchange()}",rag)
   count=page.evaluate('calls.length');ans=send('give me some questions','not used');assert '1. What is the Maldives?' in ans and '3. What do the local people speak?' in ans,ans
-  assert page.evaluate('calls.length')==count
-  ans=send('It is a series of islands.','not used');assert ans=='Good!\nWhat do many visitors enjoy?',ans;assert page.evaluate('calls.length')==count
+  ans=send('It is a series of islands.','not used');assert 'Good!' in ans and 'Answer: a series of islands.' in ans and 'What do many visitors enjoy?' in ans,ans
+  ans=send('Show me the answers.','not used');assert 'Answer: swimming.' in ans and 'Answer: Dhivehi.' in ans,ans
   ans=send('give me the summary','not used');assert 'extractive summary' in ans and 'Maldives' in ans,ans;assert page.evaluate('calls.length')==count
-  assert 'RAG: summary' in page.locator('#dialogueTrace').text_content()
-  assert '資料会話の確定ターン数' in page.locator('#dialogueTrace').text_content()
-  page.evaluate('resetTest()')
-  ans=send('hi','Hi! What is the Maldives?');assert ans=='Hi! What is the Maldives?',ans
-  count=page.evaluate('calls.length');ans=send('It is a series of islands.','not used');assert ans=='Good! What do many visitors enjoy?',ans
-  assert page.evaluate('calls.length')==count
-  page.evaluate('resetTest()')
-  ans=send('hi','Hi! What can you tell me about the Maldives?');assert ans=='Hi! What can you tell me about the Maldives?',ans
-  count=page.evaluate('calls.length');ans=send('It is a series of islands.','The Maldives is a small country located in the Indian Ocean, consisting of islands, with a population of around 550,000 people.');assert ans.startswith('Thanks!') and ans.endswith('?'),ans
-  assert page.evaluate('calls.length')==count+1;assert 'Previous reply' in page.evaluate('calls.at(-1).messages.at(-1).content')
-  assert '550,000' not in ans
- print('PASS exact reported commands, three-question quiz, feedback, extractive summary, previous question and one-call grounded fallback in both RAG modes')
- # Source scope changes cannot inherit pending quiz questions.
+  assert 'RAG: summary' in page.locator('#dialogueTrace').text_content();assert '資料会話の確定ターン数' in page.locator('#dialogueTrace').text_content()
+ print('PASS explicit quiz with displayed answer, show answers, summary in both reference modes')
  page.evaluate("document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
  send('give me some questions','not used');page.evaluate("document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='library.docx').value;document.querySelector('#sourceScope').onchange()")
- ans=send('When does the library open?','It opens at eight.');assert ans=='It opens at eight.',ans
+ ans=send('When does the library open?','not used');assert ans=='School library opens at eight.',ans
  print('PASS pending reading quiz cleared on source scope change')
+ # User's actual repeated-question logs, with the supplied lead text and the two unrelated film documents.
+ page.locator('#sourceFiles').set_input_files([{'name':'Christmas.txt','mimeType':'text/plain','buffer':b'Christmas is a religious and cultural celebration commemorating the birth of Jesus Christ, observed primarily on December 25 among billions of people around the world. Christmas Day is a public holiday in many countries and is observed by a majority of Christians.'},{'name':'A Christmas Story Christmas.txt','mimeType':'text/plain','buffer':b'A Christmas Story Christmas is a 2022 American Christmas comedy film.'},{'name':'That Christmas.txt','mimeType':'text/plain','buffer':b'That Christmas is a 2024 animated Christmas fantasy comedy film.'}]);page.wait_for_function("document.querySelector('#sourceCount').textContent.startsWith('8/')")
+ page.evaluate("resetTest();document.querySelector('#sourceScope').value=[...document.querySelector('#sourceScope').options].find(o=>o.text==='Christmas.txt').value;document.querySelector('#sourceScope').onchange();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange()")
+ assert send('When is Christmas?','not used')=='December 25.'
+ assert 'public holiday' in send('What is Christmas Day in many countries?','not used')
+ assert 'could not find' in send('When is Christmas Eve?','December 25')
+ print('PASS Christmas source Q&A date and public holiday, no false Christmas Eve date')
+ page.evaluate("resetTest();document.querySelector('#ragMode').value='lesson';document.querySelector('#ragMode').onchange()")
+ first=send('hello','What is the main event or celebration in the context of Christmas?');assert 'What do you like about Christmas?' in first,first
+ a=send('christmas presents','What is the main event or celebration in the context of Christmas?');assert 'gift' in a.lower() and 'main event' not in a,a
+ gift_reply=send("it's christmas present.",'What is the main event or celebration in the context of Christmas?');assert 'gift' in gift_reply.lower() and a!=gift_reply,gift_reply
+ c=send('24th dec.','What is Christmas Day in many countries?');d=send("as i said, it's 24th dec.",'What is Christmas Day in many countries?');assert c!=d and 'day' in c.lower() and 'What is Christmas Day' not in d
+ assert 'repeated' not in a and len(page.evaluate('calls.at(-1).messages'))>=4
+ assert page.evaluate('calls.at(-1).cache_prompt') is True
+ print('PASS user Christmas logs: gifts/date reaction, repeated model questions rejected, actual history input')
 
  page.evaluate("resetTest();document.querySelector('#ragMode').value='grounded';document.querySelector('#ragMode').onchange();document.querySelector('#sourceScope').value='all';document.querySelector('#sourceScope').onchange()")
  page.evaluate("document.querySelector('#chatMode').value='voice';document.querySelector('#chatMode').onchange();testSpeak('いいね！\\nI like ramen.');")
@@ -260,4 +261,18 @@ with sync_playwright() as pw:
  assert page.evaluate("JSON.stringify(getState().dialogueState)===activeBefore && JSON.stringify(getState().transcriptEntries)===before")
  assert page.evaluate('checkpoint.records.length')==60
  print('PASS one-click theme diagnostic 60 inputs across 5 levels, automatic save, topic-state checks, ordinary conversation unchanged (mock LLM)')
+ # Fixed-source one-click diagnostic: no data from uploaded files or chat is included.
+ with page.expect_download(timeout=30000) as download:
+  page.evaluate("window.nextAnswer='What is the main event or celebration in the context of Christmas?';document.querySelector('#diagReferenceAuto').click()")
+ data=json.loads(Path(download.value.path()).read_text());assert data['status']=='complete' and data['kind']=='reference' and len(data['records'])==17 and not data['errors'],data.get('errors')
+ assert data['records'][0]['reply']=='Hi! Ask me a question about the text.'
+ assert data['records'][1]['reply']=='December 25.'
+ assert data['records'][2]['reply']=='Visitors enjoy music.'
+ assert 'Jane Smith' in data['records'][3]['reply']
+ assert 'could not find' in data['records'][4]['reply']
+ assert all('main event or celebration' not in r['reply'] for r in data['records'])
+ assert any((r['trace'].get('inference') or [{}])[-1].get('included',0)>0 for r in data['records'])
+ assert page.evaluate("JSON.stringify(getState().dialogueState)===activeBefore && JSON.stringify(getState().transcriptEntries)===before")
+ assert page.evaluate('checkpoint.records.length')==17
+ print('PASS one-click fixed-source diagnostic 17 turns, JSON saved, original chat unchanged')
  assert not errors,errors;print('PASS no page errors');b.close()

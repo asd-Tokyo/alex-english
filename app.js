@@ -1,10 +1,11 @@
-import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.3.9';
-import {newState,runTurn,classify} from './dialogue-engine.js?v=0.3.9';
-import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.3.9';
-import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.3.9';
-import {makeChunks,retrieve,evidencePrompt,inert} from './rag-core.js?v=0.3.9';
-import {initDiagnostics} from './diagnostics.js?v=0.3.9';
-import {initSources,formatRefs} from './sources.js?v=0.3.9';
+import {planReference,verifyReference,referenceEvidenceFallback} from './reference-dialogue.js?v=0.4.0';
+import {FIXED_PROMPT,chooseContext} from './context-window.js?v=0.4.0';
+import {newState,runTurn,classify} from './dialogue-engine.js?v=0.4.0';
+import {resolveProfile,threadCount,loadConfig,benchmarkSummary} from './performance.js?v=0.4.0';
+import {makePolicy,oldPolicy,enforceAnswer,inspectAnswer,speechSegments,comparisonCases,boundedHistory} from './conversation.js?v=0.4.0';
+import {makeChunks,retrieve,evidencePrompt,inert,sourceRefs,clipBytes} from './rag-core.js?v=0.4.0';
+import {initDiagnostics} from './diagnostics.js?v=0.4.0';
+import {initSources,formatRefs} from './sources.js?v=0.4.0';
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const models={
  lite:{label:'Qwen2.5 Lite',size:400,name:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',repo:'Qwen2.5-0.5B-Instruct-GGUF'},
@@ -56,7 +57,7 @@ function controls(){
  $('live').setAttribute('aria-pressed',String(live));
  for(const id of ['lang','allowCloud','installSpeech','checkSpeech','autoSend'])$(id).disabled=!audio||live||preparing||!!recognition;
  $('allowCloud').disabled=!audio||$('lang').value==='auto'||live||preparing||!!recognition; $('installSpeech').disabled=!audio||busy||live||preparing||!!recognition||tts; $('voicePreview').disabled=!audio||busy||preparing||!!recognition||live; $('voiceSelect').disabled=!audio||tts||busy||preparing||!!recognition||live;
- $('diagLongAuto').disabled=locked; $('diagThemeAuto').disabled=locked; $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
+ $('diagLongAuto').disabled=locked; $('diagThemeAuto').disabled=locked; $('diagReferenceAuto').disabled=locked; $('bench').disabled=!ready||locked; $('releaseSpeech').disabled=locked||!asrReady; updateProfile();
  $('voiceMode').textContent=!audio?'文字モード':live?'連続会話：ON（交互通話）': '連続会話：OFF';
 }
 function updateProfile(){const p=requestedProfile(),d=device(),n=threadCount(p,$('threads').value,d);$('profileBadge').textContent='・'+p.label;$('profileInfo').textContent=`${p.label} / RAM ${Number.isFinite(d.memory)?'約'+d.memory+'GB（参考値）':'不明'} / ctx ${p.context} / batch ${p.batch} / ${n}スレッド / 生成上限 ${p.normal}/${p.support} tokens（B2/C1自由会話 ${p.key==='low'?'128/128':'160/192'}） / 資料 ${p.evidence}B${p.key==='low'&&['standard','llama'].includes(selected())?' / 4GB級端末ではMiniまたはLiteを先に検証してください。':''}`;$('activeProfile').textContent=activeConfig?`稼働中：${activeConfig.profile.label} / ctx ${activeConfig.profile.context} / batch ${activeConfig.profile.batch} / ${activeConfig.threads}スレッド${activeConfig.profile.key!==p.key||activeConfig.requestedThreads!==$('threads').value||activeConfig.backend!==$('backend').value?'（設定変更は次回起動時）':''}`:'稼働中の設定：なし';}
@@ -91,7 +92,26 @@ function visibleAnswer(raw,key){
  return raw.replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
 }
 // Shared adapter used by both the actual chat and the real-model diagnostic.
+// Dedicated reference adapter: no free-talk question frame in Q&A. The reference history belongs to its source scope.
+async function runReference(input,ctx,state,level,signal){
+ const profile=activeConfig?.profile||requestedProfile(),trace={intent:ctx.activity?.kind||ctx.policy,frame:'Reference / '+ctx.route,topic:ctx.topic||ctx.focus||'資料',theme:{label:ctx.focus||ctx.topic||'資料',turns:ctx.turns||0,reason:'reference'},limit:ctx.activity?.limit||ctx.limit||220,calls:0,attempts:[],fallback:false,slotSource:'none',question:'',questionType:'none',branch:'',prompt:ctx.instruction||'',inference:[]};
+ if(signal?.aborted)throw new DOMException('Stopped','AbortError');
+ if(ctx.activity)return {text:ctx.activity.text,state,trace,tokens:0};
+ const t=performance.now();
+ // Preserve actual prior speaker turns, limited to budget. For a low profile use at most 4 pairs, subject to the byte budget.
+ const prior=ctx.prior||[];const count=Math.min(profile.key==='low'?4:20,prior.length);const clip=(v,n)=>clipBytes(v,n)+(new TextEncoder().encode(v).length>n?' [excerpt]':'');let recent=prior.slice(-count).flatMap(x=>[{role:'user',content:clip(x.user,profile.key==='low'?120:240)},{role:'assistant',content:clip(x.alex,profile.key==='low'?220:480)}]);
+ recent=boundedHistory(recent,profile.key==='low'?520:profile.key==='high'?3000:2400);
+ const options=chatOptions(current,ctx.instruction,recent,ctx.text);let res;trace.calls=1;
+ try{res=await engine.createChatCompletion({...options,max_tokens:Math.min(profile.normal,ctx.policy==='qa'?100:128),temperature:0.2,top_p:0.9,cache_prompt:true,stream:false,abortSignal:signal});}catch(e){if(signal?.aborted||!/context|kv.cache.full|too many tokens|prompt.*(?:long|large)/i.test(String(e.message||e)+' '+String(e.type||'')))throw e;trace.attempts.push({raw:'',issues:['context-limit']});trace.fallback=true;return {text:ctx.fallback,state,trace,tokens:0};}
+ if(signal?.aborted)throw new DOMException('Stopped','AbortError');trace.calls=1;
+ trace.referenceInput=(ctx.hits||[]).map(h=>({title:h.source.title,index:h.chunk.index}));
+ const raw=visibleAnswer(res.choices?.[0]?.message?.content,current),checked=referenceEvidenceFallback(verifyReference(raw,ctx),ctx);
+ trace.attempts.push({raw,issues:checked.issues});trace.fallback=!checked.accepted;trace.semantic=checked.guard||null;trace.slotSource=checked.accepted?'model':'reference-fallback';trace.inference.push({included:Math.floor(recent.length/2),stored:ctx.turns||0,promptTokens:res.usage?.prompt_tokens??null,cachedTokens:res.usage?.prompt_tokens_details?.cached_tokens??res.timings?.cache_n??null,completionTokens:res.usage?.completion_tokens??null,seconds:(performance.now()-t)/1000,cacheRequested:true});
+ if(ctx.policy==='qa'&&checked.hits){ctx.hits=checked.hits;ctx.refs=sourceRefs(ctx.hits);}
+ return {text:checked.text,state,trace,tokens:res.usage?.completion_tokens??null};
+}
 async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
+ if(ctx?.policy||ctx?.activity)return runReference(input,ctx,state,level,signal);
  const profile=activeConfig?.profile||requestedProfile();let tokens=0,tokenKnown=true;const inference=[];
  const result=await runTurn(state,{input,mode,level,topic,rag:ctx?.mode||'',referenceRoute:ctx?.route||'',referenceActivity:ctx?.activity||null,referencePractice:ctx?.practice||false,referenceFallback:ctx?.fallback?.text||'',last,prior},async (plan,attempt)=>{
   const previous=ctx&&ctx.previousReply&&(ctx.continued||mode==='help')&&mode!=='start'?'\nPrevious reply (context only, not evidence): '+inert(ctx.previousReply.slice(0,profile.previous)):'';
@@ -113,7 +133,7 @@ async function runDialogue(input,mode,ctx,state,level,topic,prior,last,signal){
   return visibleAnswer(res.choices?.[0]?.message?.content,current);
  },{signal});result.trace.inference=inference;return {...result,tokens:tokenKnown?tokens:null};
 }
-function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / テーマ: ${trace.theme?.label||'—'} (${trace.theme?.turns??0}/10往復・${trace.theme?.reason||'—'}) / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n${trace.discourse?'談話: '+JSON.stringify(trace.discourse)+'\n':''}記憶: ${trace.referenceMemory?.retained??trace.memory?.retained??0}/最大40往復${trace.referenceMemory?'（資料会話の確定ターン数・LLMへの全文入力ではない）':''} / ${trace.memory?.known?.join(', ')||'—'}\n意味監査: ${JSON.stringify(trace.semantic??null)} / 対話行為: ${trace.acts?.join(',')||'—'} / 記憶根拠: ${trace.recallSource||'—'}\n推論計測: ${JSON.stringify(trace.inference||[])}\n質問枠: ${trace.question||'なし'} / ${trace.questionType||'—'} / 展開: ${trace.branch||'—'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
+function showTrace(trace){$('dialogueTrace').textContent=`意図: ${trace.intent} / フレーム: ${trace.frame} / 話題: ${trace.topic} / テーマ: ${trace.referenceMemory?`${trace.referenceMemory.focus||trace.theme?.label||'資料'}（資料セッション）`:`${trace.theme?.label||'—'} (${trace.theme?.turns??0}/10往復・${trace.theme?.reason||'—'})`} / 英語上限: ${trace.limit} / LLM ${trace.calls}回 / 一文の出所: ${trace.slotSource||'なし'}${trace.fallback?' / 代替応答':''}\n${trace.discourse?'談話: '+JSON.stringify(trace.discourse)+'\n':''}記憶: ${trace.referenceMemory?.retained??trace.memory?.retained??0}/最大40往復${trace.referenceMemory?`（資料会話の確定ターン数・直近入力 ${trace.referenceMemory.included??0} 往復）`:''} / ${trace.memory?.known?.join(', ')||'—'}\n意味監査: ${JSON.stringify(trace.semantic??null)} / 対話行為: ${trace.acts?.join(',')||'—'} / 記憶根拠: ${trace.recallSource||'—'}\n推論計測: ${JSON.stringify(trace.inference||[])}\n質問枠: ${trace.question||'なし'} / ${trace.questionType||'—'} / 展開: ${trace.branch||'—'}\n指示: ${trace.prompt||'JS処理'}\n${trace.attempts.map((a,i)=>`生成${i+1}: ${a.raw||'（空）'}\n検査: ${a.issues.join(', ')||'通過'}`).join('\n')}`;}
 async function send(text,mode='normal'){
  text=text.trim().slice(0,240);if(!ready||busy||recognition||preparing||!text)return;
  clearLiveTimer();stopTTS();busy=true;controller=new AbortController();controls();bubble('user',text);
@@ -127,6 +147,7 @@ async function send(text,mode='normal'){
  // A meta-request keeps the active source mode in state, without retrieving new evidence.
  const result=await runDialogue(text,mode,ctx||(bypass&&ragMode!=='free'?{mode:ragMode}:null),dialogueState,$('level').value,$('topic').value,recent,lastAnswer,controller.signal);
  if(controller.signal.aborted)throw new DOMException('Stopped','AbortError');
+ if(ctx&&!sourceManager.isCurrent(ctx)){setStatus('資料が変更されたため、回答を確定しませんでした。もう一度送信してください。');return;}
  const answer=result.text;dialogueState=result.state;if(result.trace.intent==='slower'){const rate=Math.max(.5,Math.round((Number($('rate').value)-.10)*100)/100);$('rate').value=String(rate);updateRate();}remember(text,answer);lastAnswer=answer;sourceManager.commit(ctx,answer,result.trace);bubble('assistant',answer,result.trace.intent==='repeat'?(transcriptEntries.slice(0,-1).reverse().find(x=>x.role==='assistant')?.refs||[]):ctx?.refs||[]);if(ctx?.route)result.trace.frame+=' / RAG: '+ctx.route;showTrace(result.trace);
  const sec=(performance.now()-t)/1000,n=result.tokens;
  $('metrics').textContent=`応答全体 ${sec.toFixed(2)} 秒 / LLM ${result.trace.calls}回${typeof n==='number'?` / ${n} tokens`:''} / ${result.trace.intent}${result.trace.inference?.length?' / 入力 '+(result.trace.inference.at(-1).promptTokens??'不明')+'・再利用 '+(result.trace.inference.at(-1).cachedTokens??'不明')+' tokens':''}${result.trace.fallback?' / 代替応答':''}`;
@@ -176,7 +197,7 @@ let asrWorker=null,asrReady=false,asrId=0,asrPending=null;
 function closeASR(reason='音声処理を中止しました。'){if(asrPending){const p=asrPending;asrPending=null;clearTimeout(p.timer);p.reject(Error(reason));}asrWorker?.terminate();asrWorker=null;asrReady=false;}
 function callASR(type,extra={},transfer=[]){
  if(asrPending)throw Error('音声処理が実行中です。');
- if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.3.9',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
+ if(!asrWorker){asrWorker=new Worker(new URL('asr-worker.js?v=0.4.0',document.baseURI),{type:'module'});asrWorker.onmessage=({data:m})=>{
   const p=asrPending;if(!p||m.id!==p.id)return;
   if(m.type==='progress'){if(Number.isFinite(m.progress))$('asrStatus').textContent=`音声モデル準備：${m.file||''} ${Math.round(m.progress)}%`;else $('asrStatus').textContent=`音声モデル準備：${m.file||m.status||''}`;return;}
   asrPending=null;clearTimeout(p.timer);m.type==='error'?p.reject(Error(m.message)):p.resolve(m);
@@ -273,7 +294,7 @@ $('cached').onclick=()=>load('cached');$('download').onclick=()=>load('download'
 $('remove').onclick=async()=>{if(!confirm('選択したモデルのブラウザ保存データを削除しますか？'))return;busy=true;controls();try{const list=await lookup();if(current===selected())await dispose();const m=list.find(x=>x.url===selectedModel().url);if(m)await m.remove();await lookup();setStatus('選択モデルのキャッシュを削除しました。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('unload').onclick=async()=>{busy=true;controls();try{await dispose();setStatus('AIを停止しました。保存済みモデルは削除していません。');}catch(e){setStatus(e.message,true);}finally{busy=false;controls();}};
 $('form').onsubmit=e=>{e.preventDefault();const t=$('message').value;if(t.trim()){ $('message').value='';send(t);}};$('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit();}};
-$('start').onclick=()=>sourceManager.mode()==='free'?send(`Let's talk about ${$('topic').value.toLowerCase()}.`,'start'):send('Let’s talk about the material. Ask me an easy question.','start');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
+$('start').onclick=()=>sourceManager.mode()==='free'?send(`Let's talk about ${$('topic').value.toLowerCase()}.`,'start'):send(sourceManager.mode()==='grounded'?'Hello.':'Let’s talk about the material.','start');$('stop').onclick=()=>{pauseLive();cancelMic();controller?.abort();stopTTS();voiceStatus('Alexを停止しました。再開するには「話す」または「連続音声会話を開始」を押してください。');};$('reset').onclick=()=>{resetChat();$('chat').innerHTML='<p class="empty">新しい会話を始めましょう。</p>';};$('mic').onclick=()=>mic();
 $('rate').oninput=updateRate;
 for(const id of ['profile','threads','backend'])$(id).onchange=updateProfile;
 $('releaseSpeech').onclick=()=>{if(busy||preparing||recognition||tts||live)return;closeASR();$('asrStatus').textContent='Whisperのメモリを解放しました。キャッシュは保持します。';controls();};
@@ -284,13 +305,13 @@ updateCopy();updateRate();window.addEventListener('pagehide',()=>{pauseLive();ca
 
 // Fixed synthetic turns: real app adapter, no learner transcript or personal data. One click.
 let longReport=null;
-function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.3.9-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function saveLongReport(){if(!longReport)return;const url=URL.createObjectURL(new Blob([JSON.stringify(longReport,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='alex-v0.4.0-'+(longReport.kind||'long')+'-'+longReport.started.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('diagLongSave').onclick=saveLongReport;
 async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||tts||live)return;
  const longInputs=['My first concert was in Osaka.','I went to Lisbon last spring.','I dislike coffee.','I like miso ramen.','I put eggs on ramen.','I eat ramen at home.','I like science fiction movies.','I watched a movie yesterday.','I like music.','I enjoy reading books.','I collect stamps.','I like hiking.','I am learning to play the violin.','I bought the violin second-hand.','The instrument belonged to a retired teacher.','I like old cameras.','New cameras are not always better.','Limitations make photography interesting.','Learning English takes effort.','The process matters as much as the result.','I disagree. Convenience matters to me.','I like quiet places.','I enjoy drawing.','I play games at home.','Where was my first concert?','Where did I travel last spring?','Do I like coffee?','Who owned my violin before me?','What did I say about ramen?','I enjoy reading books.'];
  const themeInputs=['hi','I rake miso ramen','its deep broth. it has great impression','I like its rich taste.','The noodles are soft.','I put eggs on it.','At home.','I like garlic.','Because it is warm.','It reminds me of winter.','I like the smell.',"Let's talk about cameras."];
  const tasks=kind==='theme'?['A1','A2','B1','B2','C1'].flatMap(level=>themeInputs.map((input,j)=>({input,level,topic:'Food',reset:j===0,expected:j===0?'food':j===11?'camera':'ramen',expectedTurns:j===0?0:j===11?1:j}))):longInputs.map((input,i)=>({input,level:i<6?'A1':i<12?'A2':i<15?'B1':i<18?'B2':i<24?'C1':'B1',topic:'Free talk'}));
- longReport={version:'0.3.9',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ longReport={version:'0.4.0',kind,started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
  const checkpoint=()=>{try{localStorage.setItem('alex-v036-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
  try{if(!ready){$('diagLongStatus').textContent='保存済みモデルを起動中…';await load('cached');if(!ready)throw Error($('status').textContent);}
  busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};
@@ -301,6 +322,17 @@ async function runAutoDiagnostic(kind='long'){if(busy||preparing||recognition||t
  longReport.status=longReport.errors.length?'complete-with-errors':'complete';
  }catch(e){longReport.status=controller?.signal.aborted?'stopped':'error';longReport.errors.push({error:String(e.message||e)});}finally{longReport.finished=new Date().toISOString();checkpoint();if(wake)try{await wake.release();}catch{}busy=false;controller=null;controls();$('diagLongStatus').textContent=`${longReport.status}: ${longReport.records.length}/${tasks.length} 件（JSON保存）`;saveLongReport();}
 }
+// One-click reference diagnostic, fixed public-style sample facts, no teacher/student data.
+async function runReferenceDiagnostic(){if(busy||preparing||recognition||tts||live)return;
+ const make=(id,title,text)=>({id,title,parts:[{text,location:'fixed diagnostic'}],chunks:makeChunks([{text,location:'fixed diagnostic'}])});
+ const materials=[make('d1','Winter Festival','The Winter Festival is a cultural event, observed primarily on December 25. The festival is a public holiday in many towns. Families give gifts. Visitors enjoy music.'),make('d2','Winter Festival Film','Winter Festival Film is a 2024 comedy film directed by Jane Smith.')];
+ const tasks=[{mode:'grounded',q:'hi'},{mode:'grounded',q:'When is the Winter Festival?'},{mode:'grounded',q:'What do visitors enjoy?'},{mode:'grounded',q:'Who directed Winter Festival Film?'},{mode:'grounded',q:'When is Winter Festival Eve?'},...['hello','winter festival presents','a camera','I like old cameras.','Because they are fun.','24th dec.','As I said, it is 24th dec.','I eat cake.','I like music.','I like gifts.','What do you like about gifts?','Let’s talk about movies.'].map(q=>({mode:'lesson',q}))];
+ longReport={version:'0.4.0',kind:'reference',started:new Date().toISOString(),status:'starting',planned:tasks.length,model:null,profile:null,records:[],errors:[]};$('diagLongSave').disabled=false;
+ const checkpoint=()=>{try{localStorage.setItem('alex-v036-synthetic-long-report',JSON.stringify(longReport));}catch{}};checkpoint();let wake=null;
+ try{if(!ready){await load('cached');if(!ready)throw Error($('status').textContent);}busy=true;controller=new AbortController();controls();const signal=controller.signal;longReport.status='running';longReport.model=models[current].name;longReport.profile={...activeConfig.profile,threads:activeConfig.threads};try{wake=await navigator.wakeLock?.request?.('screen');}catch{}
+ let history=[],previousHits=[],previousQuery='',focus='',sourceId='',mode='';const state=newState();for(const [i,task] of tasks.entries()){if(signal.aborted)throw new DOMException('Stopped','AbortError');if(task.mode!==mode){history=[];previousHits=[];previousQuery='';focus='';sourceId='';mode=task.mode;}$('diagLongStatus').textContent=`資料実測 ${i+1}/${tasks.length}`;try{const t=performance.now(),p=planReference(materials,task.q,{mode,intent:classify(task.q,history.at(-1)?.alex).id,level:'A1',profile:activeConfig.profile,history,previousHits,previousQuery,focus,sourceId});const ctx={...p,mode,query:task.q,turns:history.length,hits:p.activity?.hits||p.hits||[]};const r=await runReference(task.q,ctx,state,'A1',signal);history.push({user:task.q,alex:r.text});previousHits=ctx.hits;previousQuery=task.q;focus=ctx.focus||focus;sourceId=ctx.sourceId||sourceId;longReport.records.push({turn:i+1,mode,input:task.q,reply:r.text,route:p.route,seconds:(performance.now()-t)/1000,trace:r.trace});}catch(e){if(signal.aborted)throw e;longReport.errors.push({turn:i+1,error:String(e.message||e)});}checkpoint();}
+ longReport.status=longReport.errors.length?'complete-with-errors':'complete';}catch(e){longReport.status=controller?.signal.aborted?'stopped':'error';longReport.errors.push({error:String(e.message||e)});}finally{longReport.finished=new Date().toISOString();checkpoint();if(wake)try{await wake.release();}catch{}busy=false;controller=null;controls();$('diagLongStatus').textContent=`${longReport.status}: ${longReport.records.length}/${tasks.length} 件（JSON保存）`;saveLongReport();}}
+$('diagReferenceAuto').onclick=runReferenceDiagnostic;
 $('diagLongAuto').onclick=()=>runAutoDiagnostic('long');
 $('diagThemeAuto').onclick=()=>runAutoDiagnostic('theme');
 try{const stored=localStorage.getItem('alex-v036-synthetic-long-report');if(stored){longReport=JSON.parse(stored);$('diagLongSave').disabled=false;$('diagLongStatus').textContent='前回の固定データ実測結果を再保存できます。';}}catch{}

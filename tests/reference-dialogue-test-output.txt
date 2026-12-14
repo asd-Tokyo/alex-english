@@ -1,0 +1,52 @@
+PASS Q&A greeting is not a test at A1
+PASS Q&A greeting is not a test at A2
+PASS Q&A greeting is not a test at B1
+PASS Q&A greeting is not a test at B2
+PASS Q&A greeting is not a test at C1
+PASS source answer When is Christmas?
+PASS source answer When is Christmas Day?
+PASS source answer When is Christmas celebrated?
+PASS source answer When is Christmas observed?
+PASS source answer What is Christmas Day in many countries?
+PASS source answer What is Christmas?
+PASS source answer Who directed That Christmas?
+PASS source answer Who directed A Christmas Story Christmas?
+PASS Christmas Eve missing: no wrong date from nearby Christmas passage
+PASS Christmas Eve alone is not a valid Christmas date
+PASS conflicting dates require source selection
+PASS date associated with observation not earlier date
+PASS negative date sentence not direct answer
+PASS unrelated question no retrieval
+PASS library from actual fixture wording
+PASS island language paraphrase direct
+PASS island known question direct
+PASS separate new material with date
+PASS generic extractive answer rejects hallucinated details and question
+PASS verbatim quote is not automatically relevant to a why question
+PASS explicit no-answer display cannot imply lack of material fact
+PASS safe passage fallback for exact lexical question, not treated as verified answer
+PASS short three-word source sentence is a valid direct answer
+PASS personal question What do you want for Christmas?
+PASS personal question What do you like about it?
+PASS personal question Do you like swimming?
+PASS not personal Can you tell me when Christmas is?
+PASS not personal What is the text about?
+PASS not personal When is Christmas?
+PASS lesson uses first selected material, not two unrelated films
+PASS lesson explicitly switches source title
+PASS explicit learner topic change outside source
+PASS lesson personal question not Q&A
+PASS lesson factual question answered without unsolicited test
+PASS lesson model question-only candidate rejected
+PASS lesson useful natural response accepted
+PASS same question despite gift/present synonym rejected
+PASS learner preference contradiction rejected
+PASS unverified numeric factual claim rejected
+PASS A2 pause after two questions permits response without a question
+PASS quiz date equivalent day-month abbreviation
+PASS 12-turn source conversation with deliberately repeated bad model output A1
+PASS 12-turn source conversation with deliberately repeated bad model output A2
+PASS 12-turn source conversation with deliberately repeated bad model output B1
+PASS 12-turn source conversation with deliberately repeated bad model output B2
+PASS 12-turn source conversation with deliberately repeated bad model output C1
+51 passed
