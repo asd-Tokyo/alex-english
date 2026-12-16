@@ -28,4 +28,5 @@ PASS extended shared memory, normalized misoramen, B1/C1 recall with zero calls,
 PASS one-click 30-turn diagnostic, checkpoint and automatic JSON, 4 correct recall/0 calls, ordinary conversation unchanged (mock LLM)
 PASS one-click theme diagnostic 60 inputs across 5 levels, automatic save, topic-state checks, ordinary conversation unchanged (mock LLM)
 PASS one-click fixed-source diagnostic 17 turns, JSON saved, original chat unchanged
+PASS teacher review JSON: 4 actual sends, handoff, model inputs/outputs, clipboard, download, manual fallback, reset
 PASS no page errors

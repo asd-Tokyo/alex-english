@@ -6,13 +6,13 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.4.0">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.4.1">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
  print('PASS student UI does not advertise Japanese input or Japanese-help button')
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
- mods={n:(p/n).read_text() for n in ['performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','reference-dialogue.js','sources.js','diagnostics.js','app.js']}
+ mods={n:(p/n).read_text() for n in ['handoff.js','review-export.js','performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','reference-dialogue.js','sources.js','diagnostics.js','app.js']}
  mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.getModels=()=>models;window.getCurrent=()=>current;window.testLookup=lookup;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});window.loaderEvents=[];window.mockSaved=[];manager={getModels:async()=>window.mockSaved,downloadModel:async(url)=>{window.loaderEvents.push(['download',url]);const entry={url,remove:async()=>{window.mockSaved=window.mockSaved.filter(x=>x.url!==url)}};window.mockSaved.push(entry);return entry}};lib={Wllama:class{async loadModel(source,opts){window.loaderEvents.push(['load',Array.isArray(source)?source[0].name:source.url]);window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){window.loaderEvents.push(['exit'])}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
  page.evaluate('''async mods=>{const urls={};for(const [name,raw] of Object.entries(mods)){const code=raw.replace(/from ['"]\\.\\/([^?'"\\s]+)(?:\\?[^'"]*)?['"]/g,(_,n)=>'from '+JSON.stringify(urls[n]));urls[name]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}await import(urls['app.js']);}''',mods)
  page.evaluate("installFake('lite');document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange()")
@@ -275,4 +275,30 @@ with sync_playwright() as pw:
  assert page.evaluate("JSON.stringify(getState().dialogueState)===activeBefore && JSON.stringify(getState().transcriptEntries)===before")
  assert page.evaluate('checkpoint.records.length')==17
  print('PASS one-click fixed-source diagnostic 17 turns, JSON saved, original chat unchanged')
+ # Full session review: actual send records, direct handoff, prompt / candidate / guard, copy/download/reset.
+ page.evaluate("resetTest();installFake('lite');document.querySelector('#level').value='A2';document.querySelector('#ragMode').value='free';document.querySelector('#ragMode').onchange()")
+ assert 'ramen' in send('hi','not used')
+ assert 'ramen' in send('I like ramen','I understand. I\'m not sure.')
+ assert 'shop' in send('Where do you to go eat ramen','not used')
+ assert 'shop' in send("don't you understand?",'not used')
+ assert 'ハンドオフ' in page.locator('#dialogueTrace').text_content()
+ page.evaluate("document.querySelector('#diagnostics').open=true;document.querySelector('#reviewBox').closest('details').open=true;document.querySelector('#reviewPreview').click()")
+ data=json.loads(page.locator('#reviewText').input_value());assert len(data['records'])==4 and len(data['transcript'])==8
+ assert data['records'][1]['calls'][0]['messages'][0]['role']=='system'
+ assert data['records'][1]['calls'][0]['candidate']=="I understand. I'm not sure."
+ assert data['records'][1]['calls'][0]['parameters']['cache_prompt'] is True
+ assert data['records'][2]['calls']==[] and data['records'][2]['trace']['handoff']['commitStatus']=='committed'
+ assert data['records'][3]['trace']['handoff']['kind']=='repair'
+ assert data['records'][3]['previousHandoff']['question']==data['records'][2]['trace']['handoff']['question']
+ page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>{window.reviewCopied=s}}});document.querySelector('#reviewCopy').click()")
+ page.wait_for_function("!!window.reviewCopied")
+ assert json.loads(page.evaluate('reviewCopied'))['records'][3]['reply']==data['records'][3]['reply']
+ with page.expect_download(timeout=10000) as download:
+  page.evaluate("document.querySelector('#reviewSave').click()")
+ assert json.loads(Path(download.value.path()).read_text())['records'][3]['reply']==data['records'][3]['reply']
+ page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});document.querySelector('#reviewCopy').click()")
+ page.wait_for_function("document.querySelector('#reviewStatus').textContent.includes('手動')")
+ assert not page.locator('#reviewBox').is_hidden() and json.loads(page.locator('#reviewText').input_value())['records']
+ page.evaluate('resetTest()');assert page.locator('#reviewCopy').is_disabled() and page.locator('#reviewText').input_value()==''
+ print('PASS teacher review JSON: 4 actual sends, handoff, model inputs/outputs, clipboard, download, manual fallback, reset')
  assert not errors,errors;print('PASS no page errors');b.close()

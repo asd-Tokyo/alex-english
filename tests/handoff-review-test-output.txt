@@ -1,0 +1,29 @@
+REPLAY 1 hi => Hi! I'm Alex. I love ramen. What food do you like?
+REPLAY 2 I like ramen => Nice! I like miso ramen. The soup has a strong taste. What kind of ramen do you like?
+REPLAY 3 Miso ramen. The flavor is my favorite => I see. A rich soup can make ramen taste very different.
+REPLAY 4 Where do you to go eat ramen => I eat ramen at a shop near home.
+REPLAY 5 where do you go to eat raman => I eat ramen at a shop near home.
+REPLAY 6 don't you understand? => Sorry! I usually eat ramen at a small shop near home.
+REPLAY 7 Why are you not sure? => Sorry! I eat ramen at a shop near home.
+PASS exact reported A2 transcript and forced non-answer; original intent recovered
+PASS personal location: Where do you eat sushi?
+PASS personal location: Where do you watch movies?
+PASS personal location: Where do you play games?
+PASS personal location: Where do you listen to music?
+PASS all levels answer actual venue question: A1
+PASS all levels answer actual venue question: A2
+PASS all levels answer actual venue question: B1
+PASS all levels answer actual venue question: B2
+PASS all levels answer actual venue question: C1
+PASS external fact not invented
+PASS personal answer can be generated rather than fixed
+PASS generic non-answer not accepted for clear personal question
+PASS unresolved question transferred, not replaced by complaint
+PASS new topic does not reuse previous complaint target
+PASS no invented restaurant recommendation
+PASS does not confuse purchase location with eating location
+PASS aborted turn does not update persistent state
+PASS review log captures actual messages/parameters/output and isolates snapshot
+PASS bounded detail retention with explicit count and full transcript
+PASS new review clears all data
+21 passed, 0 failed

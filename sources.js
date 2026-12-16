@@ -1,6 +1,6 @@
-import {planReference} from './reference-dialogue.js?v=0.4.0';
-import {LIMITS,clean,makeChunks,referenceContext,evidencePrompt,sourceRefs,formatRefs,inert,readingRequest,extractiveSummary,readingQuiz,quizReply,practiceFallback,knownReadingReply} from './rag-core.js?v=0.4.0';
-import {readFileParts} from './source-reader.js?v=0.4.0';
+import {planReference} from './reference-dialogue.js?v=0.4.1';
+import {LIMITS,clean,makeChunks,referenceContext,evidencePrompt,sourceRefs,formatRefs,inert,readingRequest,extractiveSummary,readingQuiz,quizReply,practiceFallback,knownReadingReply} from './rag-core.js?v=0.4.1';
+import {readFileParts} from './source-reader.js?v=0.4.1';
 export {formatRefs};
 export async function searchWikipedia(query,language='en'){
  const lang=language==='ja'?'ja':'en',host=`https://${lang}.wikipedia.org`;

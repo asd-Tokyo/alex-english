@@ -1,8 +1,8 @@
-// 0.4.0: separate source Q&A, explicit quiz, and source-inspired conversation.
-import {retrieve,referenceContext,readingQuestions,sourceRefs,evidencePrompt,inert,terms,clipBytes,bytes} from './rag-core.js?v=0.4.0';
-import {englishWords,hasJapanese,questionCount} from './conversation.js?v=0.4.0';
-import {topicIssues,decideTheme,newTheme} from './topic-continuity.js?v=0.4.0';
-import {conversationFacts,guardReply} from './semantic-guard.js?v=0.4.0';
+// 0.4.1: separate source Q&A, explicit quiz, and source-inspired conversation.
+import {retrieve,referenceContext,readingQuestions,sourceRefs,evidencePrompt,inert,terms,clipBytes,bytes} from './rag-core.js?v=0.4.1';
+import {englishWords,hasJapanese,questionCount} from './conversation.js?v=0.4.1';
+import {topicIssues,decideTheme,newTheme} from './topic-continuity.js?v=0.4.1';
+import {conversationFacts,guardReply} from './semantic-guard.js?v=0.4.1';
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const unique=a=>[...new Set(a)];
 const title=s=>String(s?.title||'the text').replace(/\.(?:txt|md|docx|pdf|csv)$/i,'').replace(/[\r\n<>]/g,' ').slice(0,90);
