@@ -1,3 +1,33 @@
+# ver. 0.4.2 検証報告
+
+## 実施結果
+- Node.js v22: 既存592件（14未満の13スイート）＋新規77件、合計669件。全スイート終了コード0。既存のB1→A2自動降格テスト1件は選択レベル保持へ意図的に変更し、バージョン文字列の更新も実施。
+- Chromium/Playwright: 35 PASS群（ページエラーなしを含む）。旧32群＋新規3群。4モデルのアダプタ、資料モード、音声制御、長期記憶、査読JSONの既存試験を再実行。LLM・音声・一部ブラウザAPIは模擬。
+- 新規77件: 元の実機ログ15発話の再生2経路、9種類×5レベルの具体的反応、否定・仮定・他人の発言の最小対、照応と語彙説明の区別、具材・テーマ、重複する質問、日英の修復・未解決状態、Miniの短縮経路、人格の回答、CEFR固定、安全な限定文抽出とその実際の採用記録。
+- 新規ブラウザ試験: 文字欄のEnter・ボタン送信後フォーカス、生成中の下書きとEnter、Mini経路の実際のAPI入力メッセージ・0回ルート、18発話の固定診断の完走/JSON自動保存/通常会話と分離。
+
+## 0.4.1実ログの再生結果
+`tests/fixtures/replay-v041.json` は利用者が提示した15発話・生成候補・旧応答の抜粋。`tests/feedback-repair-test-output.txt` に両経路の全出力を収録。原ログで16回のLLM呼び出しがすべて棄却されていたのに対し、固定入力のMini経路ではJSで15応答を構成（推論0回）。標準経路は8回の模擬候補を使用。これは新モデルが推論に成功したことを意味しない。既知分岐に対する余分な処理を省いた結果である。以前の応答と異なる応答を返しても同じ入力が続く再生試験なので、自然な会話における性能を直接測定していない。
+
+具体的な出力（Mini再生）:
+- I usually put corns on ramen → I see. Corn adds a nice sweet taste to the soup. Where do you eat ramen?
+- I usually at home. especilaaly with instant ramen → OK. Instant noodles are so convenient after a busy day.
+- I like spicyy seasoning → Spicy ramen! A little spice can make the soup much more interesting. What kind of noodles go well with the soup?
+- the spicy taste → I see. I like how the heat stays in your mouth.
+- what do you mean by that → I mean, a little spice makes the soup taste hot.
+- What is your intention → I just want to know how you enjoy ramen.
+- do you speak japanese? → Yes, a little. I studied in Japan.
+
+## テスト実行方法
+`node --experimental-default-type=module tests/feedback-repair.test.mjs`。全件は tests/*.test.mjs をそれぞれ同様に実行。ブラウザは Python Playwright と Chromium が必要。`python tests/browser_test.py`。出力の生ログを tests/ に同梱。
+
+## 残る課題
+実GGUFの新規推論・短縮指示の採用率/速度の比較・実機音声・Safari/iOSのフォーカス挙動は未測定。感想、修復、話題関連性、意味監査、文抽出は有限の規則・モデル応答に依存。未知の入力や比喩・複雑な否定に対する全面保証ではない。資料会話は独立した従来経路を維持し、今回の反応規則を全面適用していない。4モデルは同じ18発話診断を各モデル起動後に実測できる。
+
+---
+
+## 旧版検証報告（以下は履歴）
+
 # ver. 0.4.1 検証報告（2026-12-15）
 
 ## 実施内容

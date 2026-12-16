@@ -39,9 +39,9 @@ export function observeMemory(m,input,intent,topic){
   if(id==='food'&&foodItem.test(s)&&((/^[\w -]{1,45}$/.test(s)&&!/\b(?:i|we|my|you|he|she|they|it|is|are|was|were|eat|ate|buy|bought|make|made|cook|cooked|bad|terrible)\b/.test(s))||pref&&/^(?:like|love|prefer)$/.test(pref[1])))v=value||s;
   else if(id==='ramen-type'&&ramenType.test(s)&&(/^[\w ,'-]{1,45}$/.test(s)))v=ramenType.exec(s)[0].trim();
   else if(id==='ramen-place'&&!pref&&/\b(?:home|shop|restaurant|store|school|at work|outside)\b/.test(s))v=s;
-  else if(id==='ramen-topping'&&!pref&&/\b(?:eggs?|corn|butter|pork|onions?|cheese|vegetables|meat|garlic|seaweed)\b/.test(s))v=s;
+  else if(id==='ramen-topping'&&!pref&&/\b(?:eggs?|corns?|butter|pork|onions?|cheese|vegetables|meat|garlic|seaweed)\b/.test(s))v=s;
   else if(id==='ramen-side'&&foodItem.test(s)&&!pref&&!/\bramen\b/.test(s))v=s;
-  else if(id==='ramen-cooking'&&!pref&&/\b(?:eggs?|corn|butter|pork|salt|garlic|onions?|vegetables)\b/.test(s))v=s;
+  else if(id==='ramen-cooking'&&/\b(?:eggs?|corns?|butter|pork|salt|spicy|seasonings?|chili|pepper|garlic|onions?|vegetables)\b/.test(s))v=s;
   else if(id==='food-home'&&foodItem.test(s)&&!pref)v=s;
   else if(id==='food-drink'&&/\b(?:tea|coffee|water|milk|juice|cola|soda)\b/.test(s))v=s;
   else if(id==='ramen-taste'&&/\b(?:soup|broth|taste|flavor|flavour|noodles|spicy|salty|sweet|rich)\b/.test(s))v=s;
@@ -52,10 +52,11 @@ export function observeMemory(m,input,intent,topic){
   else if(id==='music-kind'&&/\b(?:j-pop|k-pop|rock|jazz|pop|classical|music)\b/.test(s))v=s;
   else if(id==='game-kind'&&/\b(?:minecraft|games?|chess|fortnite|pokemon)\b/.test(s))v=s;
   else if(id==='school-subject'&&/\b(?:english|maths?|science|history|art|music|japanese|physics)\b/.test(s))v=s;
-  if(v){set(m,id,v,raw,'positive',topic);m.pending=null;
+  if(v){set(m,id,v,raw,'positive',topic);if(id==='ramen-topping'||id==='ramen-cooking'){set(m,id==='ramen-topping'?'ramen-cooking':'ramen-topping',v,raw,'positive',topic);}m.pending=null;
    if(id==='food'&&/\bramen\b/.test(v)){const t=ramenType.exec(v);if(t)set(m,'ramen-type',t[0].trim(),raw,'positive',topic);}
   }
  }
+ if(topic==='Food'&&simple&&!negative(s)&&/\b(?:ramen|soup)\b/.test(s)&&/\b(?:put|add)\b/.test(s)&&/\b(?:corns?|eggs?|garlic|butter|chili|seasoning)\b/.test(s)){set(m,'ramen-topping',s,raw,'positive',topic);set(m,'ramen-cooking',s,raw,'positive',topic);}
  // Explicit revision of ramen preference (positive, negative or corrected type).
  if(topic==='Food'&&simple&&/\bramen\b/.test(s)&&/^i (?:like|love|prefer|hate|dislike|don't like|do not like)\b/i.test(s)&&ramenType.test(s)){
    const v=ramenType.exec(s)[0].trim();set(m,'ramen-type',v,raw,negative(s)?'negative':'positive',topic);

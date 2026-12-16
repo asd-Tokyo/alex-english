@@ -1,6 +1,6 @@
 REPLAY 1 hi => Hi! I'm Alex. I love ramen. What food do you like?
 REPLAY 2 I like ramen => Nice! I like miso ramen. The soup has a strong taste. What kind of ramen do you like?
-REPLAY 3 Miso ramen. The flavor is my favorite => I see. A rich soup can make ramen taste very different.
+REPLAY 3 Miso ramen. The flavor is my favorite => I see. A rich soup can make even simple noodles delicious.
 REPLAY 4 Where do you to go eat ramen => I eat ramen at a shop near home.
 REPLAY 5 where do you go to eat raman => I eat ramen at a shop near home.
 REPLAY 6 don't you understand? => Sorry! I usually eat ramen at a small shop near home.

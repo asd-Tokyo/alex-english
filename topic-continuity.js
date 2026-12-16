@@ -3,7 +3,7 @@
 export const MIN_TOPIC_TURNS=10;
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").trim();
 const defs=[
- ['food','Food',/\b(?:ramen|miso|shio|shoyu|tonkotsu|sushi|pizza|food|rice|curry|noodles?|meal|eat|ate|restaurant|coffee|tea|cooking|cook|broth|soup|toppings?|flavou?r|spicy|salty|eggs?|corn|butter|garlic|onions?|pork|chicken|salmon|tuna|fish|cheese|bread|recipe|ingredients?|dumplings?|seven[ -]?eleven|7[ -]?eleven)\b|ラーメン|味噌|食べ物|寿司|料理/i],
+ ['food','Food',/\b(?:ramen|miso|shio|shoyu|tonkotsu|sushi|pizza|food|rice|curry|noodles?|meal|eat|ate|restaurant|coffee|tea|cooking|cook|broth|soup|toppings?|flavou?r|spicy|seasonings?|chili|chilli|pepper|salty|eggs?|corns?|butter|garlic|onions?|pork|chicken|salmon|tuna|fish|cheese|bread|recipe|ingredients?|dumplings?|seven[ -]?eleven|7[ -]?eleven)\b|ラーメン|味噌|食べ物|寿司|料理/i],
  ['movies','Movies',/\b(?:movies?|films?|cinema|anime|actors?|sci-fi|science fiction)\b|映画|アニメ/i],
  ['music','Music',/\b(?:music|songs?|karaoke|bands?|concerts?|sing|sang|k-pop|j-pop)\b|音楽|カラオケ/i],
  ['games','Games',/\b(?:video games?|games?|gaming|minecraft|chess|pokemon)\b|ゲーム/i],
@@ -30,7 +30,7 @@ const explicit=/^(?:(?:anyway|by the way)[,!.\s]+)?(?:let['’]s|let us|can we|c
 const transition=/^(?:anyway|by the way)[,!.\s]+|^ところで[、\s]*/i;
 const self=/^(?:(?:actually|also|anyway|by the way)[,\s]+)?(?:i\s+(?:like|love|enjoy|prefer|hate|dislike|don't like|do not like|collect|read|watch|play|bought|started|visited|went to|am interested in|am learning|study|own|have|use|want to)|my\s+(?:hobby|favorite|favourite)\b)\s+(.+)/i;
 const referential=/^(?:yes|no|yeah|nope|sure|ok(?:ay)?|right|exactly|maybe|it(?:['’]s|s)?|that(?:['’]s)?|this|these|those|they|because|at|in|with|for|the|its|i (?:like|love|prefer|enjoy) (?:it|that|this|them|the|its)|i (?:agree|disagree|think|feel)|はい|いいえ|うん|そう|それ|その|ところでそれ)(?:[.!?,\s]|$)/i;
-const unknownDetail=/\b(?:taste|broth|soup|flavou?r|smell|texture|atmosphere|price|cost|experience|process|result|convenience|limitations?|creativity|quality|settings?|automatic|memory|memories|reason|style|colour|color|size|sound|feeling|design|speed|effort|challenge|choice|character|story|toppings?|ingredients?)\b/i;
+const unknownDetail=/\b(?:taste|broth|soup|seasonings?|spicy|flavou?r|smell|texture|atmosphere|price|cost|experience|process|result|convenience|limitations?|creativity|quality|settings?|automatic|memory|memories|reason|style|colour|color|size|sound|feeling|design|speed|effort|challenge|choice|character|story|toppings?|ingredients?)\b/i;
 const analogy={food:['food'],camera:['school','technology'],school:['art','instruments','technology'],technology:['school'],movies:['books'],music:['movies','instruments'],games:['sports']};
 export const newTheme=()=>({domain:'',topic:'Free talk',label:'',origin:'',turns:0,reason:'unassigned',provisional:true});
 function make(id,text,reason,provisional=false){const d=domainFor(id);const f=id==='food'?focus(text):'';const label=f|| (d?id:contentTerms(text).slice(0,4).join(' '));return {domain:id||'',topic:d?.[1]||'Free talk',label,origin:String(text||'').slice(0,160),turns:0,reason,provisional};}
@@ -52,6 +52,8 @@ export function decideTheme(previous,input,{intent='chat',last='',recent=[],adva
  if(same&&old.domain==='food'&&f&&old.label!==f&&(self.test(target)||/^(?:miso|shio|sushi|pizza|ramen)[.!?\s]*$/i.test(target))){if(!['ramen','sushi','pizza'].includes(old.label)||!linked)return change('food','learner-focus');}
  const namedNew=ds.length&&!same&&!related&&self.test(target)&&!linked&&!/\b(?:it|its|here|there|that|this|with|about it)\b/i.test(target);
  if((referential.test(target)&&!namedNew)||related||same||ds.length>1&&linked||/^(?:i (?:like|love|enjoy) (?:playing|doing|making|going|working|watching|reading|eating|spending|listening) (?:with|it|them|that|together|to it|to them)\b)/i.test(target))return keep('continuation');
+ // In a narrow, concrete question slot, unknown ingredient names are plausible answers.
+ if(!ds.length&&!signal&&old.domain==='food'&&/\b(?:what (?:else )?do you (?:put|add)|which (?:topping|ingredient|seasoning))\b[^?]*\?/i.test(last)&&!/[?]/.test(target)&&contentTerms(target).length<=5)return keep('answer-to-food-detail');
  // A named, unrelated topic is a learner-led change, not a failure to match the current topic.
  if(ds.length&&(self.test(target)||signal||intent==='answer'||target.split(/\s+/).length<=3)&&!linked)return change(ds[0],'learner-subject');
  if(!ds.length&&(self.test(target)||signal)&&!/\b(?:it|its|them|those|that one|this one)\b/i.test(target)&&!linked&&!overlaps(target,last)&&!unknownDetail.test(target)&&contentTerms(target).length)return change('','learner-subject');

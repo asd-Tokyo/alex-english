@@ -1,0 +1,120 @@
+[
+  {
+    "turnId": 1,
+    "input": "hi",
+    "candidates": [],
+    "oldReply": "Hi! I'm Alex. I love ramen. What food do you like?"
+  },
+  {
+    "turnId": 2,
+    "input": "I like ramen",
+    "candidates": [
+      "I love ramen. What food do you like?"
+    ],
+    "oldReply": "Nice! I like miso ramen. The soup has a strong taste. What kind of ramen do you like?"
+  },
+  {
+    "turnId": 3,
+    "input": "miso",
+    "candidates": [
+      "You are Alex, a fictional Canadian friend. Level A2. Topic Food. React to the learner by offering a NEW concrete thought, not a question. Use this idea: For me, the soup is a big part of what makes ramen good. Keep its meaning."
+    ],
+    "oldReply": "I see. For me, the soup is a big part of what makes ramen good."
+  },
+  {
+    "turnId": 4,
+    "input": "i agree.",
+    "candidates": [
+      "I like ramen. I like miso ramen. I like miso ramen. I like ramen. I like miso ramen. I like ramen. I like ramen. I like ramen. I like ramen. I like ramen."
+    ],
+    "oldReply": "OK. I like eggs and butter on ramen. They make it taste different. What do you put on ramen?"
+  },
+  {
+    "turnId": 5,
+    "input": "I usually put corns on ramen",
+    "candidates": [
+      "I'm Alex. I love ramen. What food do you like?\n\nI think ramen is fun to make at home.\n\nI like miso ramen. The soup has a strong taste.\n\nI think you put eggs and butter on ramen"
+    ],
+    "oldReply": "I see. I think ramen is fun to make at home. Where do you eat ramen?"
+  },
+  {
+    "turnId": 6,
+    "input": "I usually at home. especilaaly with instant ramen",
+    "candidates": [
+      "I think rice goes well with ramen. I think it's a great way to make ramen. I think it's a good idea to make ramen at home. I think ramen is fun to make at home. I think ramen is a good idea to make"
+    ],
+    "oldReply": "OK. I think rice goes well with ramen."
+  },
+  {
+    "turnId": 7,
+    "input": "I agree",
+    "candidates": [
+      "I'm Alex. I like ramen. I also like to try different foods in soup. I like to eat rice. I like to eat instant ramen. I like to eat instant ramen. I like ramen. I like ramen. I like ramen."
+    ],
+    "oldReply": "I see. I like to try different things in soup, such as corn. What do you put in your soup?"
+  },
+  {
+    "turnId": 8,
+    "input": "I like spicyy seasoning",
+    "candidates": [
+      "I like spicyy seasoning. It gives my food a really nice flavor. I often eat spicy food. I think spicy food is a really good food. I think spicy food is a really good food. I think spicy food is a really good food. I think spicy food is"
+    ],
+    "oldReply": "Nice! I like hearing about new things. What do you like about it?"
+  },
+  {
+    "turnId": 9,
+    "input": "the spicy taste",
+    "candidates": [
+      "Hey Alex! I like ramen. What food do you like?\n\nI like miso ramen. The soup has a strong taste. What kind of ramen do you like?\n\nI like eggs and butter on ramen. They make it taste different."
+    ],
+    "oldReply": "I see. I like hearing about new things. What is a good example?"
+  },
+  {
+    "turnId": 10,
+    "input": "what do you mean by that",
+    "candidates": [
+      "You mean by that \"I like hearing about new things.\" It's a bit of a double-negative, but I'll try to clarify.\n\nHere's the revised version:\n\n\"I like hearing about new things.\"\n\nSo it's a simple example of what the learner is trying to convey. It's not a simple statement of fact, but rather a simple statement of the learner's attitude toward new things. It's a way of conveying that the learner is curious about new things and is interested in hearing about them.\n\nSo, in summary, the learner is saying",
+      "I mean that when I say \"I like spicyy seasoning,\" I mean that I like spicy food, not that I like spicy food. I mean that I like spicy food because I like it, not that I like spicy food.\n\nSo, the correct answer is: \"I like spicy food.\""
+    ],
+    "oldReply": "うまく英語にできなかったよ。短い文でもう一度言ってみて。\nPlease try again."
+  },
+  {
+    "turnId": 11,
+    "input": "What is your intention",
+    "candidates": [
+      "I'm Alex. I'm a fictional 24-year-old Canadian friend in Vancouver who works in IT, not an assistant. Level A2. Max 35 English words. No role labels. Topic: Free talk. Alex facts: I like movies. I like games. I like ramen. I like cameras. Answer the learner’s actual question briefly. No unsolic",
+      "I'm sorry, I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure what you're asking. I'm not sure"
+    ],
+    "oldReply": "Sorry, I am not sure."
+  },
+  {
+    "turnId": 12,
+    "input": "何がわからないのですか",
+    "candidates": [
+      "I'm sorry for any confusion. I'm Max, a fictional 24-year-old Canadian friend in Vancouver who works in IT, not an assistant. Level A2. Max 35 English words. Never ask for private information. End in English. No role labels. Topic: Free talk. Max facts: I like movies. I like games. I like ramen. I like cameras. I like cameras. Max questions: What is your intention?\n\nA:\n\nWhat is your intention?\n\nA:\n\nWhat is your intention?\n\nA",
+      "I'm sorry, I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I'm not sure. I"
+    ],
+    "oldReply": "うまく英語にできなかったよ。短い文でもう一度言ってみて。\nPlease try again."
+  },
+  {
+    "turnId": 13,
+    "input": "I don't understand you",
+    "candidates": [],
+    "oldReply": "Sorry! I'll use easy English."
+  },
+  {
+    "turnId": 14,
+    "input": "hi?",
+    "candidates": [],
+    "oldReply": "Hi again! What else can you tell me about it?"
+  },
+  {
+    "turnId": 15,
+    "input": "do you speak japanese?",
+    "candidates": [
+      "Hi again! What else can you tell me about it?",
+      "I speak Japanese. I like ramen. I like sushi. I like sushi rolls. I like ramen. I like sushi rolls. I like ramen. I like sushi rolls. I like"
+    ],
+    "oldReply": "Sorry, I am not sure."
+  }
+]

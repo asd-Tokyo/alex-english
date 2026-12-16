@@ -42,7 +42,7 @@ PASS long or hard LLM reply rejected before UI
 PASS short but difficult reply rejected
 PASS fragment / injected labels / multiple questions
 PASS difficulty reduction persists but level change resets
-PASS higher level simplifies one band on request
+PASS higher level retains selected CEFR after request for simpler English
 PASS slower does not change text difficulty
 PASS vocabulary direct, Japanese and English ending
 PASS unknown vocab uses model
@@ -100,11 +100,11 @@ PASS do not overcorrect I see what happened yesterday.
 PASS do not overcorrect I watch movies from last year.
 REPLAY031 {"input":"hellp","level":"A1","old":"Oh, I see. What food do you like?","final":"Hi! I'm Alex. I love ramen. What food do you like?","branch":"food","question":"open","calls":0,"source":"js-direct","issues":[]}
 REPLAY031 {"input":"ramne","level":"A1","old":"Oh, I see. Do you like ramen?","final":"Oh, nice! I like ramen. What kind of ramen do you like?","branch":"ramen-type","question":"open","calls":1,"source":"persona","issues":["questions","slot","vocabulary","persona"]}
-REPLAY031 {"input":"yes, spicy","level":"A1","old":"Oh, I see. Do you like miso ramen?","final":"That sounds cool! I like eggs on ramen. What do you like about spicy ramen?","branch":"ramen-topping","question":"open","calls":1,"source":"persona","issues":["length","questions","slot","vocabulary","persona"]}
+REPLAY031 {"input":"yes, spicy","level":"A1","old":"Oh, I see. Do you like miso ramen?","final":"That sounds cool! Spicy soup has a kick. What do you like about spicy ramen?","branch":"ramen-topping","question":"open","calls":1,"source":"persona","issues":["length","questions","slot","vocabulary","persona"]}
 REPLAY031 {"input":"yes","level":"A1","old":"Oh, I see. Do you eat it at home?","final":"Uh, okay. I eat ramen at home. What is your favorite part?","branch":"ramen-place","question":"open","calls":1,"source":"persona","issues":["length","questions","slot","vocabulary","persona"]}
 REPLAY031 {"input":"yes","level":"A1","old":"Sorry, I am not sure.","final":"Oh, okay. I like rice. What do you like most about it?","branch":"ramen-side","question":"open","calls":1,"source":"persona","issues":["vocabulary","persona","topic"]}
 REPLAY031 {"input":"Yes, i ike rame","level":"B1","old":"That's great! I'm glad you enjoy it. Do you have a favorite type of ramen?","final":"Nice! I like to try different things in soup, such as corn. What do you put in your soup?","branch":"ramen-cooking","question":"open","calls":1,"source":"branch","issues":["questions","expansion-format","new-angle"]}
-REPLAY031 {"input":"I like miso type","level":"B1","old":"That's interesting! Do you have any other favorite types of ramen?","final":"Great! For me, the soup is a big part of what makes ramen good. What do you like about miso ramen?","branch":"ramen-taste","question":"open","calls":1,"source":"branch","issues":["questions","new-angle"]}
+REPLAY031 {"input":"I like miso type","level":"B1","old":"That's interesting! Do you have any other favorite types of ramen?","final":"Great! I enjoy the rich taste of miso soup. What do you like about miso ramen?","branch":"ramen-taste","question":"open","calls":1,"source":"branch","issues":["questions","new-angle"]}
 PASS 0.3.1 mixed A1 to B1 exact user log fault injection
 PASS open ordinary question: I like ramen.
 PASS open ordinary question: I like sushi.

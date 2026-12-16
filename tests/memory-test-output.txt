@@ -1,4 +1,4 @@
-REPLAY Hi! I'm Alex. I love ramen. What food do you like? | Oh, nice! I like ramen. What do you like about miso ramen? | That sounds cool! I like miso ramen. What do you like about ramen? | Sorry! You said miso ramen.
+REPLAY Hi! I'm Alex. I love ramen. What food do you like? | Oh, nice! Miso soup has a rich taste. What do you like about miso ramen? | That sounds cool! I like ramen. What do you like about ramen? | Sorry! You said miso ramen.
 PASS reported log: typo, followup, recall without calling model
 PASS A1: seven raw pairs retained
 PASS A2: seven raw pairs retained

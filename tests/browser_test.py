@@ -6,14 +6,14 @@ p=Path(__file__).resolve().parents[1]; f=p/'tests'/'fixtures'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
  page=b.new_page(viewport={'width':390,'height':844},timezone_id='Asia/Tokyo'); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
- html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.4.1">','<style>'+ (p/'style.css').read_text()+'</style>'))
+ html=re.sub(r'<script type="module"[^>]*></script>','',(p/'index.html').read_text());page.set_content(html.replace('<link rel="stylesheet" href="style.css?v=0.4.2">','<style>'+ (p/'style.css').read_text()+'</style>'))
  assert page.locator('#message').get_attribute('placeholder')=='I like ramen.'
  assert page.locator('label[for=message]').text_content()=='英語で入力'
  assert page.locator('#help').count()==0
  print('PASS student UI does not advertise Japanese input or Japanese-help button')
  page.evaluate('''()=>{window.ttsCalls=[];window.ttsCancelled=0;window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{voiceURI:'en',localService:true,lang:'en-US',name:'English test'},{voiceURI:'ja',localService:true,lang:'ja-JP',name:'Japanese test'}],addEventListener(){},cancel(){window.ttsCancelled++},speak(u){window.ttsCalls.push(u)}}});}''')
- mods={n:(p/n).read_text() for n in ['handoff.js','review-export.js','performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','reference-dialogue.js','sources.js','diagnostics.js','app.js']}
- mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.getModels=()=>models;window.getCurrent=()=>current;window.testLookup=lookup;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});window.loaderEvents=[];window.mockSaved=[];manager={getModels:async()=>window.mockSaved,downloadModel:async(url)=>{window.loaderEvents.push(['download',url]);const entry={url,remove:async()=>{window.mockSaved=window.mockSaved.filter(x=>x.url!==url)}};window.mockSaved.push(entry);return entry}};lib={Wllama:class{async loadModel(source,opts){window.loaderEvents.push(['load',Array.isArray(source)?source[0].name:source.url]);window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){window.loaderEvents.push(['exit'])}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
+ mods={n:(p/n).read_text() for n in ['dialogue-feedback.js','handoff.js','review-export.js','performance.js','conversation.js','semantic-guard.js','context-window.js','advanced-dialogue.js','conversation-memory.js','topic-continuity.js','dialogue-engine.js','rag-core.js','source-reader.js','reference-dialogue.js','sources.js','diagnostics.js','app.js']}
+ mods['app.js']+='''\nwindow.installFake=key=>{ready=true;current=key;activeConfig={profile:resolveProfile('low'),threads:1,requestedThreads:'auto',backend:'cpu'};engine={exit:async()=>{},createChatCompletion:async opts=>{window.calls.push(opts);if(window.fakeDelay)await new Promise(r=>setTimeout(r,window.fakeDelay));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}};controls();};window.calls=[];window.nextAnswer='Nice! I love ramen.';window.runSend=send;window.getState=()=>({history,transcriptEntries,busy,tts,dialogueState});window.resetTest=resetChat;window.testSpeak=speak;window.testLoad=load;window.getConfig=()=>activeConfig;window.getModels=()=>models;window.getCurrent=()=>current;window.testLookup=lookup;window.mockLoader=()=>{Object.defineProperty(window,'isSecureContext',{value:true,configurable:true});window.loaderEvents=[];window.mockSaved=[];manager={getModels:async()=>window.mockSaved,downloadModel:async(url)=>{window.loaderEvents.push(['download',url]);const entry={url,remove:async()=>{window.mockSaved=window.mockSaved.filter(x=>x.url!==url)}};window.mockSaved.push(entry);return entry}};lib={Wllama:class{async loadModel(source,opts){window.loaderEvents.push(['load',Array.isArray(source)?source[0].name:source.url]);window.loadedOptions=opts}getNumThreads(){return window.loadedOptions.n_threads}async exit(){window.loaderEvents.push(['exit'])}async createChatCompletion(opts){window.calls.push(opts);await new Promise(r=>setTimeout(r,15));return {choices:[{message:{content:window.nextAnswer}}],usage:{completion_tokens:8}}}}};};'''
  page.evaluate('''async mods=>{const urls={};for(const [name,raw] of Object.entries(mods)){const code=raw.replace(/from ['"]\\.\\/([^?'"\\s]+)(?:\\?[^'"]*)?['"]/g,(_,n)=>'from '+JSON.stringify(urls[n]));urls[name]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}await import(urls['app.js']);}''',mods)
  page.evaluate("installFake('lite');document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange()")
  def send(text,answer,mode='normal'):
@@ -301,4 +301,38 @@ with sync_playwright() as pw:
  assert not page.locator('#reviewBox').is_hidden() and json.loads(page.locator('#reviewText').input_value())['records']
  page.evaluate('resetTest()');assert page.locator('#reviewCopy').is_disabled() and page.locator('#reviewText').input_value()==''
  print('PASS teacher review JSON: 4 actual sends, handoff, model inputs/outputs, clipboard, download, manual fallback, reset')
+ # Text input uses the actual form and Enter; preserve draft while the inference is in flight.
+ page.evaluate("resetTest();installFake('lite');document.querySelector('#level').value='A2';document.querySelector('#topic').value='Food';document.querySelector('#chatMode').value='text';document.querySelector('#chatMode').onchange();window.nextAnswer='I like miso ramen.'")
+ page.locator('#message').fill('hi');page.locator('#message').press('Enter');page.wait_for_function("!getState().busy && getState().transcriptEntries.length===2")
+ assert page.locator('#message').evaluate('(e)=>document.activeElement===e')
+ page.locator('#message').fill('I like ramen');page.locator('#send').click();page.wait_for_function("!getState().busy && getState().transcriptEntries.length===4")
+ assert page.locator('#message').evaluate('(e)=>document.activeElement===e')
+ # Override test engine to make one delayed actual form send.
+ page.evaluate("window.fakeDelay=300")
+ page.evaluate("window.nextAnswer='I like the rich soup.'")
+ page.locator('#message').fill('miso');page.locator('#message').press('Enter');page.wait_for_function('getState().busy');assert page.locator('#message').evaluate('(e)=>document.activeElement===e&&!e.disabled');page.locator('#message').fill('my next draft');page.locator('#message').press('Enter');assert page.locator('#message').input_value()=='my next draft';page.wait_for_function("!getState().busy && getState().transcriptEntries.length===6");assert page.locator('#message').input_value()=='my next draft';page.evaluate('window.fakeDelay=0')
+ assert page.locator('#message').evaluate('(e)=>document.activeElement===e')
+ assert 'miso' in page.locator('#chat .assistant .content').last.text_content().lower()
+ print('PASS text chat Enter and send button preserve input focus across three actual form submissions')
+ page.evaluate("resetTest();installFake('mini');document.querySelector('#level').value='A2';window.calls=[]")
+ assert 'ramen' in send('hi','unused')
+ assert 'ramen' in send('I like ramen','unused')
+ ans=send('miso','unused');assert 'miso' in ans.lower();assert page.evaluate('calls.length')==0
+ assert 'mini-js-branch' in page.locator('#dialogueTrace').text_content()
+ ans=send('I usually put corns on ramen','unused');assert 'corn' in ans.lower()
+ ans=send('I like spicyy seasoning','unused');assert 'spic' in ans.lower() and 'ramen' in page.locator('#dialogueTrace').text_content()
+ assert 'Japanese' in send('do you speak japanese?','unused') or 'studied in Japan' in page.locator('#chat .assistant .content').last.text_content()
+ assert page.evaluate('calls.length')==0
+ # Unknown content in mini mode uses actual compact messages, not full long duplicated prompt.
+ page.evaluate("resetTest();installFake('mini');document.querySelector('#topic').value='Free talk';window.calls=[]")
+ send('I collect minerals.','Finding minerals is fun.')
+ opts=page.evaluate('calls.at(-1)');assert opts and len(opts['messages'])<=6 and opts['max_tokens']<=48,opts
+ assert 'Reply as Alex' in opts['messages'][-1]['content'] and 'Prior conversation evidence' not in opts['messages'][-1]['content']
+ print('PASS mini route: deterministic specific feedback, known persona zero calls, unknown compact actual model input')
+ page.evaluate("window.nextAnswer='I am not sure.';window.activeBeforeFeedback=JSON.stringify(getState().dialogueState);window.beforeFeedback=JSON.stringify(getState().transcriptEntries)")
+ with page.expect_download(timeout=30000) as download:
+  page.evaluate("document.querySelector('#diagFeedbackAuto').click()")
+ data=json.loads(Path(download.value.path()).read_text());assert data['kind']=='feedback' and data['status']=='complete' and len(data['records'])==18 and not data['errors'],data.get('errors')
+ assert all(r['trace']['level']=='A2' for r in data['records']);assert 'corn' in data['records'][4]['reply'].lower();assert 'spic' in data['records'][7]['reply'].lower();assert data['records'][9]['trace']['intent']=='clarification';assert any(r['calls'] for r in data['records'][15:]);assert page.evaluate('JSON.stringify(getState().dialogueState)===activeBeforeFeedback && JSON.stringify(getState().transcriptEntries)===beforeFeedback')
+ print('PASS fixed feedback/repair diagnostic: 18 turns, actual API request records, automatic JSON download, isolated chat (mock LLM)')
  assert not errors,errors;print('PASS no page errors');b.close()

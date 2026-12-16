@@ -1,0 +1,108 @@
+REPLAY mini 1 0 js-direct food Hi! I'm Alex. I love ramen. What food do you like?
+REPLAY mini 2 0 mini-js-branch ramen Nice! I like miso ramen. The soup has a strong taste. What kind of ramen do you like?
+REPLAY mini 3 0 mini-js-branch ramen I see. I enjoy the rich taste of miso soup.
+REPLAY mini 4 0 mini-js-branch ramen OK. I like eggs and butter on ramen. They make it taste different. What do you put on ramen?
+REPLAY mini 5 0 mini-js-branch ramen I see. Corn adds a nice sweet taste to the soup. Where do you eat ramen?
+REPLAY mini 6 0 mini-js-branch ramen OK. Instant noodles are so convenient after a busy day.
+REPLAY mini 7 0 mini-js-branch ramen I see. A rich soup can make ramen taste very different. What makes the soup taste so good?
+REPLAY mini 8 0 mini-js-branch ramen Spicy ramen! A little spice can make the soup much more interesting. What kind of noodles go well with the soup?
+REPLAY mini 9 0 mini-js-branch ramen I see. I like how the heat stays in your mouth.
+REPLAY mini 10 0 contextual-clarification ramen I mean, a little spice makes the soup taste hot.
+REPLAY mini 11 0 contextual-clarification ramen I just want to know how you enjoy ramen.
+REPLAY mini 12 0 contextual-clarification ramen I understand you like spicy ramen. I was asking about its taste.
+REPLAY mini 13 0 contextual-clarification ramen I mean, a little spice makes the soup taste hot.
+REPLAY mini 14 0 js-direct ramen Hi again! Tell me more about that.
+REPLAY mini 15 0 js-direct ramen Yes, a little. I studied in Japan.
+PASS actual 0.4.1 log 15-turn replay; mini
+REPLAY default 1 0 js-direct food Hi! I'm Alex. I love ramen. What food do you like?
+REPLAY default 2 1 branch ramen Nice! I like miso ramen. The soup has a strong taste. What kind of ramen do you like?
+REPLAY default 3 1 branch ramen I see. I enjoy the rich taste of miso soup.
+REPLAY default 4 1 branch ramen OK. I like eggs and butter on ramen. They make it taste different. What do you put on ramen?
+REPLAY default 5 1 branch ramen I see. Corn adds a nice sweet taste to the soup. Where do you eat ramen?
+REPLAY default 6 1 branch ramen OK. Instant noodles are so convenient after a busy day.
+REPLAY default 7 1 branch ramen I see. A rich soup can make ramen taste very different. What makes the soup taste so good?
+REPLAY default 8 1 branch ramen Spicy ramen! A little spice can make the soup much more interesting. What kind of noodles go well with the soup?
+REPLAY default 9 1 branch ramen I see. I like how the heat stays in your mouth.
+REPLAY default 10 0 contextual-clarification ramen I mean, a little spice makes the soup taste hot.
+REPLAY default 11 0 contextual-clarification ramen I just want to know how you enjoy ramen.
+REPLAY default 12 0 contextual-clarification ramen I understand you like spicy ramen. I was asking about its taste.
+REPLAY default 13 0 contextual-clarification ramen I mean, a little spice makes the soup taste hot.
+REPLAY default 14 0 js-direct ramen Hi again! Tell me more about that.
+REPLAY default 15 0 js-direct ramen Yes, a little. I studied in Japan.
+PASS actual 0.4.1 log 15-turn replay; default
+PASS A1: concrete feedback to I put corns on ramen
+PASS A2: concrete feedback to I put corns on ramen
+PASS B1: concrete feedback to I put corns on ramen
+PASS B2: concrete feedback to I put corns on ramen
+PASS C1: concrete feedback to I put corns on ramen
+PASS A1: concrete feedback to I like spicyy seasoning
+PASS A2: concrete feedback to I like spicyy seasoning
+PASS B1: concrete feedback to I like spicyy seasoning
+PASS B2: concrete feedback to I like spicyy seasoning
+PASS C1: concrete feedback to I like spicyy seasoning
+PASS A1: concrete feedback to I eat instant ramen
+PASS A2: concrete feedback to I eat instant ramen
+PASS B1: concrete feedback to I eat instant ramen
+PASS B2: concrete feedback to I eat instant ramen
+PASS C1: concrete feedback to I eat instant ramen
+PASS A1: concrete feedback to I like garlic
+PASS A2: concrete feedback to I like garlic
+PASS B1: concrete feedback to I like garlic
+PASS B2: concrete feedback to I like garlic
+PASS C1: concrete feedback to I like garlic
+PASS A1: concrete feedback to I love science fiction movies
+PASS A2: concrete feedback to I love science fiction movies
+PASS B1: concrete feedback to I love science fiction movies
+PASS B2: concrete feedback to I love science fiction movies
+PASS C1: concrete feedback to I love science fiction movies
+PASS A1: concrete feedback to I like karaoke
+PASS A2: concrete feedback to I like karaoke
+PASS B1: concrete feedback to I like karaoke
+PASS B2: concrete feedback to I like karaoke
+PASS C1: concrete feedback to I like karaoke
+PASS A1: concrete feedback to I play chess
+PASS A2: concrete feedback to I play chess
+PASS B1: concrete feedback to I play chess
+PASS B2: concrete feedback to I play chess
+PASS C1: concrete feedback to I play chess
+PASS A1: concrete feedback to I use an old camera
+PASS A2: concrete feedback to I use an old camera
+PASS B1: concrete feedback to I use an old camera
+PASS B2: concrete feedback to I use an old camera
+PASS C1: concrete feedback to I use an old camera
+PASS A1: concrete feedback to I collect minerals
+PASS A2: concrete feedback to I collect minerals
+PASS B1: concrete feedback to I collect minerals
+PASS B2: concrete feedback to I collect minerals
+PASS C1: concrete feedback to I collect minerals
+PASS no assumed positive reaction: I hate spicy ramen
+PASS no assumed positive reaction: I do not like corn
+PASS no assumed positive reaction: If I liked corn
+PASS no assumed positive reaction: I used to like instant ramen
+PASS no assumed positive reaction: My friend likes spicy food
+PASS recognizes conversation repair What do you mean by that?
+PASS recognizes conversation repair What is your intention?
+PASS recognizes conversation repair I don’t understand you.
+PASS recognizes conversation repair 何がわからないのですか
+PASS recognizes conversation repair What are you asking me?
+PASS not a repair What does spicy mean?
+PASS not a repair What does "that" mean?
+PASS not a repair I do not understand math
+PASS not a repair What do you like?
+PASS unknown ingredient name in current question is a continuation, known new topic still changes
+PASS topping aliases suppress duplicate questions
+PASS failed unknown answer persists across Japanese repair; no false resolved state
+PASS unknown questions remain model tasks; mini input is concise and only one attempt
+PASS known persona language answer does not assert model Japanese ability
+PASS actual selected A2 stays A2 after contextual repair
+PASS conservative salvage I speak Japanese. I like ramen. I like sushi.
+PASS conservative salvage I speak Japanese. But I cannot speak it.
+PASS conservative salvage I speak Japanese. Actually, only English.
+PASS conservative salvage I like ramen because the soup is rich. I like ramen. I like ramen.
+PASS conservative salvage I like sushi because it is good. I like sushi.
+PASS conservative salvage I like ramen because it is rich. Actually, I dislike it.
+PASS conservative salvage I eat ramen at home. I eat ramen. I eat ramen.
+PASS conservative salvage I eat ramen at home. No, I eat it in a shop.
+PASS conservative salvage You are Alex, Level A2. I eat ramen at home.
+PASS salvage through engine accepts first relevant complete sentence and records original rejection
+77 passed, 0 failed
